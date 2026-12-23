@@ -402,8 +402,9 @@ def validate(text, secrets=None, releases=None, raise_on_error=False):
     if not isinstance(data, dict):
         return None, [issue("error", (), "config must be a mapping", marks)]
     issues = resolve_secrets(data, refs, secrets or {}, marks)
+    missing = {i["path"] for i in issues}
     schema = load_schema()
-    issues += schema_issues(data, marks, schema)
+    issues += [i for i in schema_issues(data, marks, schema) if i["path"] not in missing]
     if any(i["level"] == "error" for i in issues):
         return _done(None, issues, raise_on_error)
 

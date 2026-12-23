@@ -168,6 +168,7 @@ def test_managed_sdkconfig_warning():
 def test_missing_secret():
     _, issues = check(PRESET, secrets={})
     assert any("secret 'otbr_key' is not defined" in e["message"] for e in errors(issues))
+    assert [e["path"] for e in errors(issues)].count("ota.key") == 1
 
 
 def test_unknown_key_line():
