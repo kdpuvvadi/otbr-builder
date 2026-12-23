@@ -1,0 +1,23 @@
+# Server deployment; scripts/deploy_builder.sh copies this to /var/otbr-builder/compose.yaml.
+#   /var/otbr-builder/builder   dashboard + build script (image source)
+#   /var/otbr-builder/src       firmware/ (pinned esp-thread-br ref, patch, idf.yaml) and components/otbr_ota
+#   /var/otbr-builder/config    device YAML files and secrets.yaml (edit in the dashboard or by hand)
+#   /var/otbr-builder/esp       ESP-IDF trees, toolchains and ccache (several GB)
+#   /var/otbr-builder/data      builds, per-device work trees, RCP build cache, downloaded esp-thread-br
+services:
+  otbr-builder:
+    build: ./builder
+    container_name: otbr-builder
+    # Host networking so mDNS discovery sees the LAN; the dashboard listens on port 8090.
+    # Put it behind an HTTPS reverse proxy for USB flashing (Web Serial) in the browser.
+    network_mode: host
+    environment:
+      # Older router firmware downloads OTA images itself over plain HTTP on the LAN.
+      PUBLIC_URL: http://10.20.30.197:8090
+      TZ: Asia/Kolkata
+    volumes:
+      - ./src:/repo:ro
+      - ./config:/config
+      - ./esp:/opt/esp
+      - ./data:/data
+    restart: unless-stopped
