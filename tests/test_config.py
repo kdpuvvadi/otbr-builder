@@ -65,7 +65,8 @@ def test_good_preset():
     assert device.idf_version == "v6.1.1"
     assert device.mark_valid_after_s == 30
     assert device.ota_key_secret == "otbr_key"
-    lines = config.host_sdkconfig(device, "v1")
+    lines = config.host_sdkconfig(device)
+    assert not any("PROJECT_VER" in line for line in lines)
     assert "CONFIG_PIN_TO_RCP_TX=17" in lines and "CONFIG_PIN_TO_RCP_RX=18" in lines
     assert "CONFIG_ESP_BR_BOARD_DEV_KIT=y" in lines
     assert 'CONFIG_EXAMPLE_WIFI_SSID="home"' in lines
@@ -78,7 +79,7 @@ def test_good_diy_defaults():
     assert not errors(issues), issues
     assert device.idf_version == "v6.1.1"  # recommended
     assert device.auto_start is True and device.mark_valid_after_s == 60
-    lines = config.host_sdkconfig(device, "v1")
+    lines = config.host_sdkconfig(device)
     assert "CONFIG_ESP_BR_C6_TARGET=y" in lines and "CONFIG_OTBR_RCP_TARGET_ESP32C6=y" in lines
     assert "CONFIG_OPENTHREAD_BR_SOFTAP_SETUP=y" in lines
     assert any(i["level"] == "info" and i["path"] == "wifi" for i in issues)
@@ -199,14 +200,18 @@ def test_rcp_pin_above_ot_rcp_range():
 
 def test_build_inputs_cache_key_and_redaction():
     device, _ = check(PRESET)
-    a = config.build_inputs(device, "v1", "ref")
-    b = config.build_inputs(device, "v2", "ref")
+    a = config.build_inputs(device, "v1", "ref", "src")
+    b = config.build_inputs(device, "v2", "ref", "src")
     assert a["rcp_cache_key"] == b["rcp_cache_key"]
+    assert a["fingerprint"] == b["fingerprint"]  # the version alone does not need a rebuild
+    assert config.build_inputs(device, "v1", "ref", "src2")["fingerprint"] != a["fingerprint"]
     assert a["host_chip"] == "esp32s3" and a["rcp_chip"] == "esp32h2"
     red = config.redacted_inputs(a)
     assert 'CONFIG_EXAMPLE_WIFI_PASSWORD="<redacted>"' in red["host_sdkconfig"]
+    device.ota_key = device.ota_key + "x"
+    assert config.build_inputs(device, "v1", "ref", "src")["fingerprint"] != a["fingerprint"]
     device.rcp_sdkconfig = {"CONFIG_FOO": True}
-    assert config.build_inputs(device, "v1", "ref")["rcp_cache_key"] != a["rcp_cache_key"]
+    assert config.build_inputs(device, "v1", "ref", "src")["rcp_cache_key"] != a["rcp_cache_key"]
 
 
 @pytest.mark.parametrize("value,expected", [(True, "CONFIG_X=y"), (False, "# CONFIG_X is not set"),

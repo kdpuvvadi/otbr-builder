@@ -466,7 +466,7 @@ def _done(device, issues, raise_on_error):
 RCP_TARGET_KCONFIG = {"esp32h2": "ESP32H2", "esp32c6": "ESP32C6", "esp32c5": "ESP32C5", "esp32s31": "ESP32S31"}
 
 
-def host_sdkconfig(device, project_ver):
+def host_sdkconfig(device):
     b = device.board
     lines = [
         "# Board",
@@ -486,8 +486,6 @@ def host_sdkconfig(device, project_ver):
         sdkconfig_line("CONFIG_OPENTHREAD_BR_AUTO_START", device.auto_start),
         f"CONFIG_OTBR_OTA_MARK_VALID_DELAY_S={device.mark_valid_after_s}",
         f"CONFIG_OTBR_OTA_PORT={device.ota_port}",
-        "CONFIG_APP_PROJECT_VER_FROM_CONFIG=y",
-        sdkconfig_line("CONFIG_APP_PROJECT_VER", project_ver),
     ]
     if device.wifi_ssid:
         lines += ["# CONFIG_OPENTHREAD_BR_SOFTAP_SETUP is not set",
@@ -514,23 +512,33 @@ def rcp_sdkconfig(device):
     return lines
 
 
-def build_inputs(device, project_ver, etbr_ref):
-    """Everything build.sh needs. Holds the Wi-Fi password: write it 0600 and delete after the build."""
+def _digest(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True).encode()).hexdigest()
+
+
+def build_inputs(device, project_ver, etbr_ref, sources=""):
+    """Everything build.sh needs. Holds the Wi-Fi password: write it 0600 and delete after the build.
+
+    sources: digest of the firmware sources (patch, components, build script). The fingerprint covers
+    everything that changes the image except the version, so an unchanged config can reuse its last build.
+    """
     rcp_lines = rcp_sdkconfig(device)
-    rcp_key = hashlib.sha256(json.dumps({
-        "idf": device.idf_version, "chip": device.board.rcp_chip, "baud": device.board.baud_rate,
-        "sdkconfig": rcp_lines, "ref": etbr_ref}, sort_keys=True).encode()).hexdigest()[:16]
-    return {
+    rcp_key = _digest({"idf": device.idf_version, "chip": device.board.rcp_chip, "baud": device.board.baud_rate,
+                       "sdkconfig": rcp_lines, "ref": etbr_ref})[:16]
+    inputs = {
         "device": device.name,
         "idf_version": device.idf_version,
         "host_chip": device.board.host_chip,
         "rcp_chip": device.board.rcp_chip,
         "rcp_baud": device.board.baud_rate,
         "rcp_cache_key": rcp_key,
-        "project_ver": project_ver,
-        "host_sdkconfig": host_sdkconfig(device, project_ver),
+        "host_sdkconfig": host_sdkconfig(device),
         "rcp_sdkconfig": rcp_lines,
     }
+    inputs["fingerprint"] = _digest({**inputs, "ref": etbr_ref, "sources": sources,
+                                     "key": hashlib.sha256(device.ota_key.encode()).hexdigest()})[:24]
+    inputs["project_ver"] = project_ver
+    return inputs
 
 
 def redacted_inputs(inputs):

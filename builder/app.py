@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
@@ -171,6 +172,46 @@ def build_json(meta):
             "has_push_log": (out / PUSH_LOG_FILE).exists()}
 
 
+def sources_digest():
+    """Digest of everything in the repo that goes into the firmware besides the device config."""
+    h = hashlib.sha256()
+    paths = [REPO / "firmware" / "esp-thread-br.ref", REPO / "firmware" / "esp-thread-br.patch", Path(BUILD_SH)]
+    paths += sorted(p for p in (REPO / "components").rglob("*") if p.is_file())
+    for path in paths:
+        h.update(str(path.relative_to(REPO) if path.is_relative_to(REPO) else path.name).encode())
+        h.update(path.read_bytes())
+    return h.hexdigest()
+
+
+def device_inputs(device, version=""):
+    etbr_ref = (REPO / "firmware" / "esp-thread-br.ref").read_text().strip()
+    return config.build_inputs(device, version, etbr_ref, sources_digest())
+
+
+def reusable_build(device):
+    """Latest successful build made from exactly this config and these sources, if its image is still there."""
+    fingerprint = device_inputs(device)["fingerprint"]
+    for meta in all_builds(device.name):
+        if meta["status"] == "success":
+            if meta.get("fingerprint") == fingerprint and (build_dir(device.name, meta["id"]) / OTA_IMAGE).exists():
+                return meta
+            return None
+    return None
+
+
+def prune_builds(name):
+    """Keep the newest build and the newest successful one (plus any build being built or pushed)."""
+    builds = all_builds(name)
+    keep = {b["id"] for b in builds[:1]}
+    keep |= {next((b["id"] for b in builds if b["status"] == "success"), None)}
+    keep |= {b["id"] for b in builds if b["status"] == "running"}
+    with state_lock:
+        keep |= {p["build_id"] for p in active_pushes.values() if p.get("device") == name}
+    for meta in builds:
+        if meta["id"] not in keep:
+            shutil.rmtree(build_dir(name, meta["id"]), ignore_errors=True)
+
+
 def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
     """Start a build thread for the device; mode 'ota' pushes the image when the build succeeds."""
     if not build_lock.acquire(blocking=False):
@@ -179,9 +220,8 @@ def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
         build_id = datetime.now().strftime("%Y%m%d-%H%M%S")
         out = device_builds_dir(device.name) / build_id
         out.mkdir(parents=True)
-        etbr_ref = (REPO / "firmware" / "esp-thread-br.ref").read_text().strip()
         version = f"{build_id}-{device.idf_version}"
-        inputs = config.build_inputs(device, version, etbr_ref)
+        inputs = device_inputs(device, version)
         for name, content in ((BUILD_INPUTS_FILE, json.dumps(inputs)), (BUILD_KEY_FILE, device.ota_key)):
             path = out / name
             path.touch(mode=0o600)
@@ -191,7 +231,8 @@ def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
             "id": build_id, "device": device.name, "version": version, "idf_version": device.idf_version,
             "board": device.board.id, "board_title": device.board.title, "host_chip": device.board.host_chip,
             "rcp_chip": device.board.rcp_chip, "wifi": device.wifi_ssid or "SoftAP setup",
-            "key_sha256": key_sha256(device.ota_key), "rebuild_rcp": rebuild_rcp, "clean": clean,
+            "key_sha256": key_sha256(device.ota_key), "fingerprint": inputs["fingerprint"],
+            "rebuild_rcp": rebuild_rcp, "clean": clean,
             "mode": mode, "status": "running", "started": now_iso(),
         }
         save_meta(meta)
@@ -224,6 +265,10 @@ def run_build(meta, mode, push_key):
         save_meta(meta)
         current_build.clear()
         build_lock.release()
+    try:
+        prune_builds(meta["device"])
+    except Exception as exc:  # noqa: BLE001 - housekeeping only
+        print(f"prune {meta['device']}: {exc}", flush=True)
     if meta["status"] == "success" and mode == "ota":
         try:
             _, device, _ = load_device(meta["device"])
@@ -690,6 +735,37 @@ def device_logs(name):
         return jsonify(events=list(router(name)["events"]))
 
 
+@app.get("/api/devices/<name>/device-log")
+def device_log(name):
+    """Live log from the router's own /log ring buffer: output after byte `since`."""
+    since = request.args.get("since", 0, type=int)
+    _, device, _ = load_device(name)
+    if device is None:
+        return jsonify(error="the config has errors; the OTA key is needed to read the router log"), 400
+    url = normalize_url(device.address)
+    if not url:
+        return jsonify(error="set otbr.address in the config to read the router log"), 400
+    with state_lock:
+        if active_pushes.get(name, {}).get("uploading"):
+            return jsonify(text="", next=since, busy=True)
+    req = urllib.request.Request(f"{url}/log?since={since}", headers={"Authorization": f"Bearer {device.ota_key}"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            text = resp.read().decode(errors="replace")
+            nxt = int(resp.headers.get("X-Log-Next", since))
+            start = int(resp.headers.get("X-Log-Start", 0))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return jsonify(error="the router firmware has no live log yet; install a current build once",
+                           unsupported=True), 200
+        if exc.code == 401:
+            return jsonify(error="the router rejected the OTA key (it runs firmware built with another key)"), 200
+        return jsonify(error=f"router answered HTTP {exc.code}"), 200
+    except Exception as exc:  # noqa: BLE001 - shown in the log view while it keeps retrying
+        return jsonify(error=f"router unreachable ({getattr(exc, 'reason', exc)})", offline=True), 200
+    return jsonify(text=text, next=nxt, restarted=since > nxt, dropped=0 < since < start)
+
+
 @app.post("/api/devices/<name>/install")
 def install(name):
     """mode: ota (build if needed, then push), usb or download (build if needed). build_id reuses a build."""
@@ -717,8 +793,22 @@ def install(name):
                 return jsonify(error=str(exc), build=build_json(meta)), 502
             return jsonify(build=build_json(meta), push=result), 202
         return jsonify(build=build_json(meta)), 200
+    rebuild_rcp, clean = bool(body.get("rebuild_rcp")), bool(body.get("clean"))
+    meta = None if rebuild_rcp or clean or body.get("force") else reusable_build(device)
+    if meta:
+        if mode != "ota":
+            return jsonify(build=build_json(meta), reused=True), 200
+        with state_lock:
+            running = (router(name).get("status") or {}).get("version")
+        if running == meta["version"]:
+            return jsonify(build=build_json(meta), reused=True, up_to_date=True), 200
+        try:
+            result = start_push(device, meta, key, body.get("image_base"))
+        except (ValueError, RuntimeError) as exc:
+            return jsonify(error=str(exc), build=build_json(meta)), 502
+        return jsonify(build=build_json(meta), push=result, reused=True), 202
     try:
-        meta = start_build(device, mode, bool(body.get("rebuild_rcp")), bool(body.get("clean")), key)
+        meta = start_build(device, mode, rebuild_rcp, clean, key)
     except RuntimeError as exc:
         return jsonify(error=str(exc)), 409
     return jsonify(build=build_json(meta)), 202
@@ -766,6 +856,17 @@ def discover():
 
 
 # ---------- routes: secrets ----------
+
+@app.get("/api/secrets/<secret>")
+def get_secret(secret):
+    try:
+        values = store.secrets()
+    except config.ConfigError as exc:
+        return jsonify(error=str(exc)), 400
+    if secret not in values:
+        abort(404)
+    return jsonify(name=secret, value="" if values[secret] is None else str(values[secret]))
+
 
 @app.get("/api/secrets")
 def list_secrets():
@@ -914,6 +1015,11 @@ def main():
                 meta.update(status="failed", error="interrupted by container restart", finished=now_iso())
                 save_meta(meta)
     resume_active_pushes()
+    for name_dir in BUILDS.iterdir():
+        try:
+            prune_builds(name_dir.name)
+        except Exception as exc:  # noqa: BLE001 - housekeeping only
+            print(f"prune {name_dir.name}: {exc}", flush=True)
     threading.Thread(target=poll_routers, daemon=True).start()
     serve(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8090")), threads=8)
 

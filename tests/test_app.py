@@ -67,6 +67,49 @@ def test_secrets_masked(client):
     assert c.put("/api/secrets/bad name", json={"value": "v"}).status_code == 400
 
 
+def test_secret_reveal(client):
+    c, _, _ = client
+    c.put("/api/secrets/home_wifi", json={"value": "hunter22"})
+    assert c.get("/api/secrets/home_wifi").json["value"] == "hunter22"
+    assert c.get("/api/secrets/nope").status_code == 404
+
+
+def _fake_build(data, device, build_id, status, fingerprint=None, image=True):
+    out = data / "builds" / device / build_id
+    out.mkdir(parents=True)
+    meta = {"id": build_id, "device": device, "status": status, "version": f"{build_id}-v6.1.1"}
+    if fingerprint:
+        meta["fingerprint"] = fingerprint
+    (out / "meta.json").write_text(json.dumps(meta))
+    if image:
+        (out / "ota_with_rcp_image").write_bytes(b"img")
+    return out
+
+
+def test_prune_keeps_latest_and_latest_success(client):
+    _, _, data = client
+    for build_id, status in (("20261201-000000", "success"), ("20261202-000000", "success"),
+                             ("20261203-000000", "failed")):
+        _fake_build(data, "dev", build_id, status)
+    app_mod.prune_builds("dev")
+    left = sorted(p.name for p in (data / "builds" / "dev").iterdir())
+    assert left == ["20261202-000000", "20261203-000000"]
+
+
+def test_unchanged_config_reuses_build(client):
+    c, _, data = client
+    c.put("/api/secrets/x3_ota_key", json={"generate": True})
+    c.post("/api/devices", json={"name": "x3"})
+    _, device, _ = app_mod.load_device("x3")
+    fp = app_mod.device_inputs(device)["fingerprint"]
+    _fake_build(data, "x3", "20261201-000000", "success", fp)
+    r = c.post("/api/devices/x3/install", json={"mode": "download"})
+    assert r.status_code == 200 and r.json["reused"] and r.json["build"]["id"] == "20261201-000000"
+    c.put("/api/devices/x3/config", data=c.get("/api/devices/x3/config").get_data(as_text=True) + "thread:\n  auto_start: false\n")
+    _, device, _ = app_mod.load_device("x3")
+    assert app_mod.reusable_build(device) is None
+
+
 def test_meta_endpoints(client):
     c, _, _ = client
     assert c.get("/api/boards").json[0]["id"]
