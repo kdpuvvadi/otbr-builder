@@ -15,8 +15,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install "flask>=3,<4" "waitress>=3,<4" "zeroconf>=0.130" "pyyaml>=6" "jsonschema>=4.18" pytest
@@ -31,7 +31,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       created: ${{ steps.tag.outputs.created }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - id: version
