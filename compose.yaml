@@ -1,0 +1,25 @@
+# OTBR Builder: copy this file into an empty folder on a Linux host on the same LAN as your routers.
+#   echo "PUBLIC_URL=http://<this-host-ip>:8090" > .env
+#   docker compose up -d                       # dashboard: http://<this-host-ip>:8090
+#   docker compose pull && docker compose up -d   # update after a new release
+# ./config  device YAML files and secrets.yaml (edit in the dashboard or by hand)
+# ./esp     ESP-IDF trees, toolchains and ccache, installed on first build (several GB)
+# ./data    builds and per-device work trees
+services:
+  otbr-builder:
+    image: ghcr.io/kdpuvvadi/otbr-builder:${OTBR_VERSION:-latest}
+    container_name: otbr-builder
+    # Host networking so mDNS discovery sees the LAN; the dashboard listens on port 8090.
+    # Put it behind an HTTPS reverse proxy for USB flashing (Web Serial) in the browser.
+    network_mode: host
+    environment:
+      # This host's LAN URL. Older router firmware downloads OTA images from it over plain HTTP.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      TZ: ${TZ:-UTC}
+      # Set to 0 to stop checking GitHub for new builder releases.
+      OTBR_UPDATE_CHECK: ${OTBR_UPDATE_CHECK:-1}
+    volumes:
+      - ./config:/config
+      - ./esp:/opt/esp
+      - ./data:/data
+    restart: unless-stopped

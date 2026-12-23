@@ -1,0 +1,9 @@
+# Override for running a build from source instead of a release:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+# Running plain `docker compose up -d` afterwards switches back to the released image.
+services:
+  otbr-builder:
+    image: otbr-builder:local
+    build:
+      context: ./src
+      dockerfile: builder/Dockerfile

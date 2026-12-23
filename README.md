@@ -13,28 +13,34 @@ builder/               dashboard (Flask), config schema/loader, wizard, build.sh
   boards/*.yaml        board presets
   chips.py             per-chip GPIO tables and ESP-IDF minimums
   schema/              JSON Schema for device configs
-deploy/compose.yaml    server deployment
+compose.yaml           end-user deployment (released image from GHCR)
+deploy/                compose.build.yaml override to build the image from source
 scripts/               deploy_builder.sh
 tests/                 pytest
 ```
 
 ## Run
 
-Released image, on the server in `/var/otbr-builder` with `deploy/compose.yaml` as `compose.yaml`:
+On a Linux host with Docker on the same LAN as your routers, in an empty folder:
 
 ```sh
-PUBLIC_URL=http://<server-ip>:8090 docker compose pull && docker compose up -d   # OTBR_VERSION=2026.12.1 to pin
+curl -fsSLO https://raw.githubusercontent.com/kdpuvvadi/otbr-builder/main/compose.yaml
+echo "PUBLIC_URL=http://<this-host-ip>:8090" > .env    # optional: TZ=..., OTBR_VERSION=2026.12.1 to pin
+docker compose up -d                                   # dashboard: http://<this-host-ip>:8090
 ```
 
-From this checkout:
+The dashboard shows a banner when a newer release is out (it checks GitHub every 6 hours; set
+`OTBR_UPDATE_CHECK=0` to turn that off). To update: `docker compose pull && docker compose up -d`.
+
+To deploy to a server over SSH from this checkout:
 
 ```sh
-./scripts/deploy_builder.sh            # rsync to root@10.20.30.197:/var/otbr-builder/src and docker compose up --build
-# dashboard: http://10.20.30.197:8090
+./scripts/deploy_builder.sh            # compose.yaml to root@10.20.30.197:/var/otbr-builder, pull, up
+./scripts/deploy_builder.sh --source   # same, but build the image from this checkout
 ```
 
-Device configs live in `/var/otbr-builder/config/<name>.yaml`, secrets in `config/secrets.yaml`
-(mode 600). The deploy script never touches them. On first start the builder imports the old
+Device configs live in `config/<name>.yaml`, secrets in `config/secrets.yaml` (mode 600). The
+deploy script never touches them or the server's `.env`. On first start the builder imports the old
 single-router settings (`data/config.json`) as `config/otbr.yaml` and moves old builds under it.
 Set `otbr_ota_key` in Secrets to the key your router currently runs with.
 
