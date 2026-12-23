@@ -20,8 +20,16 @@ tests/                 pytest
 
 ## Run
 
+Released image, on the server in `/var/otbr-builder` with `deploy/compose.yaml` as `compose.yaml`:
+
 ```sh
-./scripts/deploy_builder.sh            # rsync to root@10.20.30.197:/var/otbr-builder and docker compose up
+PUBLIC_URL=http://<server-ip>:8090 docker compose pull && docker compose up -d   # OTBR_VERSION=2026.12.1 to pin
+```
+
+From this checkout:
+
+```sh
+./scripts/deploy_builder.sh            # rsync to root@10.20.30.197:/var/otbr-builder/src and docker compose up --build
 # dashboard: http://10.20.30.197:8090
 ```
 
@@ -164,3 +172,11 @@ python3 -m venv .venv && .venv/bin/pip install pyyaml jsonschema flask waitress 
 .venv/bin/pytest
 OTBR_CONFIG=/tmp/cfg OTBR_DATA=/tmp/data .venv/bin/python -m builder.app   # http://localhost:8090
 ```
+
+## Releases
+
+Versions are calendar-based, `yyyy.mm.N` (N counts releases within the month), stored in `VERSION`.
+Every push to `main` runs the tests and, if tag `v<VERSION>` does not exist yet, creates that tag and
+a GitHub release, then builds `ghcr.io/kdpuvvadi/otbr-builder` for amd64 and arm64 tagged
+`<VERSION>`, `<yyyy.mm>` and `latest`. Pushes that keep the same `VERSION` release nothing, so bump
+it in the commit that should ship. Publishing a release by hand also builds the image.
