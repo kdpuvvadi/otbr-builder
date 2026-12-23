@@ -127,10 +127,15 @@ if { printf 'CONFIG_RCP_SRC_DIR="%s"\n' "$RCP_DIR/build"; field host_sdkconfig; 
 fi
 IDF_ARGS=(-C "$BR" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.builder")
 
+# IDF's openthread component compiles the CMake configure time into every file (OPENTHREAD_BUILD_DATETIME), and
+# version.txt changes force a configure on each build. Pinning SOURCE_DATE_EPOCH to the last config change for
+# the configure step keeps that define stable; compiles still see real time, so the app's build date is right.
+EPOCH="$(stat -c %Y "$BR/sdkconfig.builder")"
 log "Building border router for $HOST_CHIP"
 if [[ ! -f "$BR/build/CMakeCache.txt" ]] || ! grep -q "^IDF_TARGET:STRING=$HOST_CHIP$" "$BR/build/CMakeCache.txt"; then
-  idf.py "${IDF_ARGS[@]}" set-target "$HOST_CHIP"
+  SOURCE_DATE_EPOCH="$EPOCH" idf.py "${IDF_ARGS[@]}" set-target "$HOST_CHIP"
 fi
+SOURCE_DATE_EPOCH="$EPOCH" idf.py "${IDF_ARGS[@]}" reconfigure
 idf.py "${IDF_ARGS[@]}" build
 
 cp "$BR/build/ota_with_rcp_image" "$OUT/"
