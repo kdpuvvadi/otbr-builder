@@ -87,33 +87,51 @@ if [[ ! -d "$ETBR_SRC" ]]; then
   mv "$ETBR_SRC.tmp" "$ETBR_SRC"
 fi
 
+# Patched once per (ref, patch) so synced files keep their mtimes and ninja only rebuilds what changed.
+PATCH_SUM="$(sha256sum "$REPO/firmware/esp-thread-br.patch" | cut -c1-12)"
+ETBR_PATCHED="$ETBR_SRC-p$PATCH_SUM"
+if [[ ! -d "$ETBR_PATCHED" ]]; then
+  log "Applying firmware/esp-thread-br.patch"
+  rm -rf "$ETBR_PATCHED.tmp"
+  cp -a "$ETBR_SRC" "$ETBR_PATCHED.tmp"
+  patch -d "$ETBR_PATCHED.tmp" -p1 --forward < "$REPO/firmware/esp-thread-br.patch"
+  mv "$ETBR_PATCHED.tmp" "$ETBR_PATCHED"
+  find "$OTBR_DATA/src" -maxdepth 1 -name "esp-thread-br-*-p*" ! -name "$(basename "$ETBR_PATCHED")" -exec rm -rf {} +
+fi
+
+# Replace a file only when its content changes, so its mtime does not trigger a rebuild.
+put() { local tmp; tmp="$(mktemp)"; cat > "$tmp"; if cmp -s "$tmp" "$1"; then rm -f "$tmp"; return 1; fi; install -m "${2:-644}" "$tmp" "$1"; rm -f "$tmp"; }
+
 log "Syncing sources into $WORK"
 mkdir -p "$WORK/components" "$WORK/secrets"
+chmod 700 "$WORK/secrets"
 # Excluded build outputs survive --delete, so builds stay incremental.
 rsync -a --delete --exclude 'examples/*/build' --exclude 'examples/*/managed_components' \
   --exclude 'examples/*/sdkconfig' --exclude 'examples/*/sdkconfig.old' --exclude 'examples/*/dependencies.lock' \
-  "$ETBR_SRC/" "$WORK/esp-thread-br/"
-patch -d "$WORK/esp-thread-br" -p1 --forward < "$REPO/firmware/esp-thread-br.patch"
+  --exclude 'examples/*/sdkconfig.builder' --exclude 'examples/*/version.txt' \
+  "$ETBR_PATCHED/" "$WORK/esp-thread-br/"
 rsync -a --delete "$REPO/components/otbr_ota/" "$WORK/components/otbr_ota/"
-trap 'rm -f "$WORK/secrets/ota_token"' EXIT
-install -m 600 "$OUT/ota_token" "$WORK/secrets/ota_token"
+# Kept between builds (the same key is in secrets.yaml): recreating it would force a CMake reconfigure.
+put "$WORK/secrets/ota_token" 600 < "$OUT/ota_token" || true
 if [[ "$CLEAN" == 1 ]]; then
   log "Clean build: removing build cache and managed components"
   rm -rf "$BR/build" "$BR/managed_components" "$BR/dependencies.lock"
 fi
 
-{
-  printf '\n# Builder settings\n'
-  printf 'CONFIG_RCP_SRC_DIR="%s"\n' "$RCP_DIR/build"
-  field host_sdkconfig
-} >> "$BR/sdkconfig.defaults"
-rm -f "$BR/sdkconfig"
+# The version lives in version.txt, not sdkconfig: a new sdkconfig.h would recompile every file.
+field project_ver | put "$BR/version.txt" || true
+if { printf 'CONFIG_RCP_SRC_DIR="%s"\n' "$RCP_DIR/build"; field host_sdkconfig; } | put "$BR/sdkconfig.builder" 600 ||
+   [[ ! -f "$BR/sdkconfig" || "$BR/sdkconfig.defaults" -nt "$BR/sdkconfig" ]]; then
+  # Defaults only apply to options missing from sdkconfig, so regenerate it when they change.
+  rm -f "$BR/sdkconfig"
+fi
+IDF_ARGS=(-C "$BR" -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.builder")
 
 log "Building border router for $HOST_CHIP"
 if [[ ! -f "$BR/build/CMakeCache.txt" ]] || ! grep -q "^IDF_TARGET:STRING=$HOST_CHIP$" "$BR/build/CMakeCache.txt"; then
-  idf.py -C "$BR" set-target "$HOST_CHIP"
+  idf.py "${IDF_ARGS[@]}" set-target "$HOST_CHIP"
 fi
-idf.py -C "$BR" build
+idf.py "${IDF_ARGS[@]}" build
 
 cp "$BR/build/ota_with_rcp_image" "$OUT/"
 # The published sdkconfig must not carry the Wi-Fi password.
