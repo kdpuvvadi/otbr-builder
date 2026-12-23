@@ -469,10 +469,21 @@ def describe(status, error):
     return text
 
 
-def poll_once(name, last):
+def config_address(name):
+    """otbr.address straight from the YAML, so routers are monitored even while the config has errors."""
     device = cached_device(name)
+    if device:
+        return device.address
     try:
-        url = normalize_url(device.address) if device else ""
+        data, _, _ = config.parse_yaml(store.read_device(name) or "")
+        return str((data.get("otbr") or {}).get("address") or "")
+    except Exception:  # noqa: BLE001 - unparseable config: nothing to poll
+        return ""
+
+
+def poll_once(name, last):
+    try:
+        url = normalize_url(config_address(name))
     except ValueError:
         url = ""
     with state_lock:
@@ -595,6 +606,7 @@ def device_card(name):
         "errors": sum(i["level"] == "error" for i in issues),
         "warnings": sum(i["level"] == "warning" for i in issues),
         "device": device.summary() if device else None,
+        "address": device.address if device else config_address(name),
         "router": {k: r[k] for k in ("url", "status", "error", "checked")},
         "push": {k: push[k] for k in ("build_id", "version")} if push else None,
         "last_build": build_json(builds[0]) if builds else None,

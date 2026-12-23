@@ -109,7 +109,7 @@ function cardHtml(d) {
       <span class="muted small">${esc(online)}</span></div>
     <div class="kv">
       <div>Board</div><div>${board}</div>
-      <div>Address</div><div>${esc(dev ? dev.address || "not set" : "-")}</div>
+      <div>Address</div><div>${esc(d.address || "not set")}</div>
       <div>ESP-IDF</div><div>${idfRow}</div>
       <div>Running</div><div>${st ? `${esc(st.version)} <span class="muted small">on ${esc(st.partition)}${st.uptime_s != null ? `, up ${fmtUptime(st.uptime_s)}` : ""}</span>` : "-"}</div>
       ${st && st.rcp ? `<div>RCP</div><div class="small">${esc(st.rcp)}</div>` : ""}
@@ -446,7 +446,7 @@ function stopPoll() { clearTimeout(poll.timer); poll.timer = null; }
 
 async function openInstall(name, buildId = null) {
   const card = state.devices.find((d) => d.name === name) || await api("GET", `/api/devices/${name}`);
-  const addr = card.device && card.device.address;
+  const addr = card.address;
   const reuse = buildId ? `<p>Using existing build <code>${esc(buildId)}</code>.</p>` : "";
   openModal(`Install ${name}`, `${reuse}
     <div class="modes">
