@@ -1,0 +1,19 @@
+title: ESP Thread Border Router v1.2
+description: >-
+  Espressif ESP Thread Border Router / Zigbee Gateway board: ESP32-S3 host (8MB) wired to
+  an ESP32-H2 radio co-processor on the same PCB.
+docs_url: https://docs.espressif.com/projects/esp-thread-br/en/latest/hardware_platforms.html
+upstream_board: dev_kit
+host:
+  chip: esp32s3
+  flash_size: 8MB
+rcp:
+  chip: esp32h2
+  reset_pin: 7
+  boot_pin: 8
+uart:
+  host_tx_pin: 18
+  host_rx_pin: 17
+  rcp_tx_pin: null   # H2 UART0 default pins (TX 24, RX 23)
+  rcp_rx_pin: null
+  baud_rate: 460800

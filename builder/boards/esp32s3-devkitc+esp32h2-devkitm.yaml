@@ -1,0 +1,19 @@
+title: ESP32-S3-DevKitC + ESP32-H2-DevKitM
+description: >-
+  Two dev kits wired together (upstream "standalone" layout). S3 GPIO4 <- H2 TX (GPIO24),
+  S3 GPIO5 -> H2 RX (GPIO23), S3 GPIO7 -> H2 EN, S3 GPIO8 -> H2 GPIO9 (boot), common GND.
+docs_url: https://github.com/espressif/esp-thread-br/blob/main/examples/basic_thread_border_router/README_standalone_RCP.md
+upstream_board: standalone
+host:
+  chip: esp32s3
+  flash_size: 8MB
+rcp:
+  chip: esp32h2
+  reset_pin: 7
+  boot_pin: 8
+uart:
+  host_tx_pin: 5
+  host_rx_pin: 4
+  rcp_tx_pin: null   # H2 UART0 default pins (TX 24, RX 23)
+  rcp_rx_pin: null
+  baud_rate: 460800
