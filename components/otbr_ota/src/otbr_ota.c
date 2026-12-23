@@ -1,6 +1,7 @@
 #include "otbr_ota.h"
 
 #include <ctype.h>
+#include <inttypes.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -23,6 +24,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "psa/crypto.h"
 #include "sdkconfig.h"
@@ -69,26 +71,57 @@ static portMUX_TYPE s_ota_log_lock = portMUX_INITIALIZER_UNLOCKED;
 static TaskHandle_t s_ota_task_handle;
 static vprintf_like_t s_prev_vprintf;
 
+/* Everything the firmware logs, served at /log for the builder's live log view. s_dev_log_total counts
+ * all bytes ever written, so a client asks for "everything after byte N" and notices dropped output. */
+static char s_dev_log[CONFIG_OTBR_DEVICE_LOG_SIZE];
+static uint32_t s_dev_log_total;
+static char s_log_line[OTA_LOG_LINE_MAX];
+static SemaphoreHandle_t s_log_line_mutex;
+
+static void dev_log_append(const char *data, size_t n)
+{
+    taskENTER_CRITICAL(&s_ota_log_lock);
+    for (size_t done = 0; done < n;) {
+        size_t pos = s_dev_log_total % sizeof(s_dev_log);
+        size_t chunk = MIN(n - done, sizeof(s_dev_log) - pos);
+        memcpy(s_dev_log + pos, data + done, chunk);
+        s_dev_log_total += chunk;
+        done += chunk;
+    }
+    taskEXIT_CRITICAL(&s_ota_log_lock);
+}
+
+static void ota_log_append(const char *data, size_t n)
+{
+    taskENTER_CRITICAL(&s_ota_log_lock);
+    if (s_ota_log_len + n > sizeof(s_ota_log)) {
+        size_t drop = s_ota_log_len + n - sizeof(s_ota_log);
+        memmove(s_ota_log, s_ota_log + drop, s_ota_log_len - drop);
+        s_ota_log_len -= drop;
+    }
+    memcpy(s_ota_log + s_ota_log_len, data, n);
+    s_ota_log_len += n;
+    taskEXIT_CRITICAL(&s_ota_log_lock);
+}
+
 static int ota_log_vprintf(const char *fmt, va_list args)
 {
-    if (s_ota_task_handle != NULL && xTaskGetCurrentTaskHandle() == s_ota_task_handle) {
-        char line[OTA_LOG_LINE_MAX];
+    /* One shared line buffer keeps the stack cost off every logging task; output that arrives while it is
+     * busy (or from contexts that cannot take a mutex) still reaches the console, just not the buffers. */
+    if (s_log_line_mutex != NULL && !xPortInIsrContext() && xTaskGetSchedulerState() == taskSCHEDULER_RUNNING &&
+        xSemaphoreTake(s_log_line_mutex, pdMS_TO_TICKS(2)) == pdTRUE) {
         va_list copy;
         va_copy(copy, args);
-        int len = vsnprintf(line, sizeof(line), fmt, copy);
+        int len = vsnprintf(s_log_line, sizeof(s_log_line), fmt, copy);
         va_end(copy);
         if (len > 0) {
-            size_t n = MIN((size_t)len, sizeof(line) - 1);
-            taskENTER_CRITICAL(&s_ota_log_lock);
-            if (s_ota_log_len + n > sizeof(s_ota_log)) {
-                size_t drop = s_ota_log_len + n - sizeof(s_ota_log);
-                memmove(s_ota_log, s_ota_log + drop, s_ota_log_len - drop);
-                s_ota_log_len -= drop;
+            size_t n = MIN((size_t)len, sizeof(s_log_line) - 1);
+            dev_log_append(s_log_line, n);
+            if (s_ota_task_handle != NULL && xTaskGetCurrentTaskHandle() == s_ota_task_handle) {
+                ota_log_append(s_log_line, n);
             }
-            memcpy(s_ota_log + s_ota_log_len, line, n);
-            s_ota_log_len += n;
-            taskEXIT_CRITICAL(&s_ota_log_lock);
         }
+        xSemaphoreGive(s_log_line_mutex);
     }
     return s_prev_vprintf(fmt, args);
 }
@@ -445,6 +478,50 @@ static esp_err_t log_get_handler(httpd_req_t *req)
     return err;
 }
 
+/* GET /log?since=N: log output after byte N. X-Log-Next is the offset to ask for next time; X-Log-Start is the
+ * oldest byte still buffered (N below it means output was dropped, N above X-Log-Next means a reboot). */
+static esp_err_t device_log_get_handler(httpd_req_t *req)
+{
+    char query[32];
+    char value[16];
+    char next_hdr[16];
+    char start_hdr[16];
+    uint32_t since = 0;
+
+    if (!request_authorized(req)) {
+        return send_error(req, "401 Unauthorized", "invalid or missing bearer token");
+    }
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+        httpd_query_key_value(query, "since", value, sizeof(value)) == ESP_OK) {
+        since = strtoul(value, NULL, 10);
+    }
+    char *copy = malloc(sizeof(s_dev_log));
+    if (copy == NULL) {
+        return httpd_resp_send_500(req);
+    }
+    taskENTER_CRITICAL(&s_ota_log_lock);
+    uint32_t total = s_dev_log_total;
+    uint32_t start = total > sizeof(s_dev_log) ? total - sizeof(s_dev_log) : 0;
+    if (since < start || since > total) {
+        since = start;
+    }
+    size_t len = total - since;
+    size_t pos = since % sizeof(s_dev_log);
+    size_t first = MIN(len, sizeof(s_dev_log) - pos);
+    memcpy(copy, s_dev_log + pos, first);
+    memcpy(copy + first, s_dev_log, len - first);
+    taskEXIT_CRITICAL(&s_ota_log_lock);
+
+    snprintf(next_hdr, sizeof(next_hdr), "%" PRIu32, total);
+    snprintf(start_hdr, sizeof(start_hdr), "%" PRIu32, start);
+    httpd_resp_set_type(req, "text/plain");
+    httpd_resp_set_hdr(req, "X-Log-Next", next_hdr);
+    httpd_resp_set_hdr(req, "X-Log-Start", start_hdr);
+    esp_err_t err = httpd_resp_send(req, copy, len);
+    free(copy);
+    return err;
+}
+
 static void mark_valid_check(void *arg)
 {
     if (esp_timer_get_time() < MARK_VALID_MIN_UPTIME_US || !esp_br_web_is_server_started()) {
@@ -481,16 +558,19 @@ esp_err_t otbr_ota_init(void)
     const httpd_uri_t update_uri = {.uri = "/ota/update", .method = HTTP_POST, .handler = update_post_handler};
     const httpd_uri_t log_uri = {.uri = "/ota/log", .method = HTTP_GET, .handler = log_get_handler};
     const httpd_uri_t upload_uri = {.uri = "/ota/upload", .method = HTTP_POST, .handler = upload_post_handler};
+    const httpd_uri_t device_log_uri = {.uri = "/log", .method = HTTP_GET, .handler = device_log_get_handler};
     const esp_timer_create_args_t restart_args = {.callback = restart_cb, .name = "otbr_ota_restart"};
 
     ESP_RETURN_ON_ERROR(start_mark_valid_check(), TAG, "Failed to start rollback health check");
     ESP_RETURN_ON_ERROR(esp_register_shutdown_handler(mark_valid_on_shutdown), TAG, "Failed to add shutdown hook");
     ESP_RETURN_ON_ERROR(esp_timer_create(&restart_args, &s_restart_timer), TAG, "Failed to create restart timer");
+    s_log_line_mutex = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_log_line_mutex != NULL, ESP_ERR_NO_MEM, TAG, "Failed to create log mutex");
     s_prev_vprintf = esp_log_set_vprintf(ota_log_vprintf);
 
     config.server_port = CONFIG_OTBR_OTA_PORT;
     config.ctrl_port = OTA_HTTPD_CTRL_PORT;
-    config.max_uri_handlers = 4;
+    config.max_uri_handlers = 5;
     config.max_open_sockets = 3;
     config.lru_purge_enable = true;
     /* Uploads are written to flash from the server task itself. */
@@ -501,6 +581,7 @@ esp_err_t otbr_ota_init(void)
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &update_uri), TAG, "Failed to register /ota/update");
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &log_uri), TAG, "Failed to register /ota/log");
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &upload_uri), TAG, "Failed to register /ota/upload");
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &device_log_uri), TAG, "Failed to register /log");
     ESP_LOGI(TAG, "OTA endpoint listening on port %d", CONFIG_OTBR_OTA_PORT);
     return ESP_OK;
 }

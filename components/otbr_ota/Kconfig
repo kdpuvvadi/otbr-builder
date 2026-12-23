@@ -15,6 +15,14 @@ menu "OTBR OTA endpoint"
             pending-verify state until it has run this long with the border router
             web server up. A reboot before that rolls back to the previous image.
 
+    config OTBR_DEVICE_LOG_SIZE
+        int "Bytes of recent log output kept for GET /log"
+        default 8192
+        range 2048 65536
+        help
+            Ring buffer of everything the firmware logs, read by the builder's live
+            log view. Needs the OTA key, like uploads.
+
 endmenu
 
 menu "OTBR radio co-processor"
