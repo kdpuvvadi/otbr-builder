@@ -88,12 +88,14 @@ def _fake_build(data, device, build_id, status, fingerprint=None, image=True):
 
 def test_prune_keeps_latest_and_latest_success(client):
     _, _, data = client
-    for build_id, status in (("20261201-000000", "success"), ("20261202-000000", "success"),
-                             ("20261203-000000", "failed")):
+    for build_id, status in (("20261130-000000", "success"), ("20261201-000000", "success"),
+                             ("20261202-000000", "success"), ("20261203-000000", "failed")):
         _fake_build(data, "dev", build_id, status)
+    meta_path = data / "builds" / "dev" / "20261201-000000" / "meta.json"
+    meta_path.write_text(json.dumps({**json.loads(meta_path.read_text()), "deployed": "2026-12-01T01:00:00"}))
     app_mod.prune_builds("dev")
     left = sorted(p.name for p in (data / "builds" / "dev").iterdir())
-    assert left == ["20261202-000000", "20261203-000000"]
+    assert left == ["20261201-000000", "20261202-000000", "20261203-000000"]
 
 
 def test_unchanged_config_reuses_build(client):

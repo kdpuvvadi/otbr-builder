@@ -200,10 +200,11 @@ def reusable_build(device):
 
 
 def prune_builds(name):
-    """Keep the newest build and the newest successful one (plus any build being built or pushed)."""
+    """Keep the newest build, the newest successful one and the one last installed (plus any being built or pushed)."""
     builds = all_builds(name)
     keep = {b["id"] for b in builds[:1]}
     keep |= {next((b["id"] for b in builds if b["status"] == "success"), None)}
+    keep |= {max((b for b in builds if b.get("deployed")), key=lambda b: b["deployed"], default={}).get("id")}
     keep |= {b["id"] for b in builds if b["status"] == "running"}
     with state_lock:
         keep |= {p["build_id"] for p in active_pushes.values() if p.get("device") == name}
