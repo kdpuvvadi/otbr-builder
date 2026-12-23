@@ -271,3 +271,9 @@ h3 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; }
   .ed-side { display: none; }
   .titles .sub { display: none; }
 }
+
+/* ---------- builder update banner ---------- */
+.update-banner { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; padding: 8px 8px 8px 14px; border-radius: 8px;
+  background: var(--info-bg); border: 1px solid rgba(47,143,206,.4); font-size: 13.5px; }
+.update-banner > svg.i { color: var(--brand); }
+a.btn { text-decoration: none; color: inherit; }

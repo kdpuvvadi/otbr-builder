@@ -234,7 +234,7 @@ function render() {
   $("#building").classList.toggle("hidden", !b);
   if (b) $("#building").innerHTML = `Building ${esc(b.device)} &middot; <a href="#" onclick="openInstallLog('${esc(b.device)}','${esc(b.id)}');return false">show log</a>`;
   $("#empty").classList.toggle("hidden", total > 0);
-  $("#btn-menu").classList.toggle("dot", state.devices.some(updateAvailable));
+  $("#btn-menu").classList.toggle("dot", state.devices.some(updateAvailable) || !!(state.update && state.update.update_available));
   $$(".viewtoggle button").forEach((btn) => btn.classList.toggle("on", btn.dataset.view === state.view));
   $("#btn-filter").classList.toggle("on", state.filter !== "all");
   $("#filter-label").textContent = state.filter === "all" ? "Filters" : FILTERS.find((f) => f[0] === state.filter)[1];
@@ -319,9 +319,64 @@ function appMenu() {
     { label: "Secrets", icon: "key", action: openSecrets },
     { label: "Discover border routers", icon: "radio", action: openDiscover },
     { label: "Refresh", icon: "refresh", action: refresh },
+    { label: state.update && state.update.update_available ? `Update to ${state.update.latest}` : "Check for updates",
+      icon: "arrowup", action: async () => { await checkUpdate(true); openUpdate(); } },
     "-",
     { note: `ESP-IDF recommended ${i.idf.recommended || "?"}, minimum ${i.idf.minimum || "?"}` },
   ];
+}
+
+// ---------- builder updates ----------
+async function checkUpdate(force = false) {
+  try {
+    state.update = await api("GET", `/api/update${force ? "?force=1" : ""}`);
+  } catch (e) {
+    console.error(e);
+  }
+  renderUpdate();
+}
+
+function renderUpdate() {
+  const u = state.update;
+  const show = !!(u && u.update_available && localStorage.getItem("otbr.dismissedUpdate") !== u.latest);
+  const el = $("#update-banner");
+  el.classList.toggle("hidden", !show);
+  if (show) {
+    el.innerHTML = `${icon("arrowup")}<span><b>OTBR Builder ${esc(u.latest)}</b> is available. You are running ${esc(u.current)}.</span>
+      <div class="spacer"></div>
+      <button class="btn" onclick="openUpdate()">What's new</button>
+      <button class="iconbtn" onclick="dismissUpdate()" aria-label="Dismiss" title="Dismiss until the next release">${icon("close")}</button>`;
+  }
+  $("#btn-menu").classList.toggle("dot", (state.devices || []).some(updateAvailable) || !!(u && u.update_available));
+}
+
+function dismissUpdate() {
+  localStorage.setItem("otbr.dismissedUpdate", state.update.latest);
+  renderUpdate();
+}
+
+function openUpdate() {
+  const u = state.update;
+  if (!u) return;
+  let body;
+  if (!u.enabled) {
+    body = `<p>Update checks are off (<code>OTBR_UPDATE_CHECK=0</code>). You are running ${esc(u.current)}.</p>`;
+  } else if (!u.latest) {
+    body = `<p>Could not reach GitHub to check for releases${u.error ? `: <span class="muted">${esc(u.error)}</span>` : ""}.</p>
+      <p>You are running ${esc(u.current)}.</p>`;
+  } else {
+    const status = u.update_available
+      ? `<p><b>${esc(u.latest)}</b> is available. You are running ${esc(u.current)}.</p>`
+      : `<p>You are running ${esc(u.current)}, the latest release.</p>`;
+    body = `${status}
+      ${u.update_available ? `<p>On the builder host, in the folder with <code>compose.yaml</code>:</p>
+        <pre class="code">docker compose pull &amp;&amp; docker compose up -d</pre>` : ""}
+      ${u.notes ? `<h3>Release notes for ${esc(u.latest)}</h3><pre class="code">${esc(u.notes)}</pre>` : ""}
+      <p class="muted">Last checked ${esc((u.checked || "").replace("T", " "))}${u.error ? ` &middot; last check failed: ${esc(u.error)}` : ""}</p>`;
+  }
+  const foot = `${u.url ? `<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">Open release</a>` : ""}
+    <div class="spacer"></div><button class="btn primary" onclick="closeModal(false)">Close</button>`;
+  openModal("Builder updates", body, foot);
 }
 
 // ---------- drawer ----------
@@ -1176,6 +1231,8 @@ $("#table").onclick = onDeviceClick;
 (async () => {
   await loadMeta();
   await refresh();
+  checkUpdate();
+  setInterval(checkUpdate, 3600 * 1000);
   setInterval(() => {
     if ($("#modal").classList.contains("hidden") && $("#editor-page").classList.contains("hidden") && $("#menu").classList.contains("hidden")) refresh();
   }, 3000);
