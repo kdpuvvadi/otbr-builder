@@ -36,6 +36,8 @@ const ICONS = {
   trash: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
   key: "M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
   wifi: "M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8 3 3 3-3a4.237 4.237 0 0 0-6 0zm-4-4 2 2a7.074 7.074 0 0 1 10 0l2-2C15.14 9.14 8.87 9.14 5 13z",
+  eyeoff: "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z",
+  copy: "M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
   eye: "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
   arrowup: "M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z",
   refresh: "M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
@@ -253,7 +255,7 @@ function cardHtml(d) {
     </div>
     <div class="card-bot">
       <button class="btn primary sm" data-act="edit">${icon("pencil")}Edit</button>
-      <button class="iconbtn" data-act="logs" title="Builds and logs">${icon("logs")}</button>
+      <button class="iconbtn" data-act="logs" title="Live logs from the router">${icon("logs")}</button>
       ${updateAvailable(d) ? `<button class="btn sm" data-act="update" title="Install the latest build">${icon("arrowup")}Update</button>` : ""}
       <div class="spacer"></div>
       <button class="iconbtn bare" data-act="menu" title="More">${icon("dots")}</button>
@@ -288,7 +290,7 @@ function onDeviceClick(e) {
   e.stopPropagation();
   const d = state.devices.find((x) => x.name === name);
   if (act.dataset.act === "edit") openEditor(name);
-  else if (act.dataset.act === "logs") openBuilds(name);
+  else if (act.dataset.act === "logs") openDeviceLogs(name);
   else if (act.dataset.act === "update") openInstall(name, d.last_build.id);
   else if (act.dataset.act === "menu") showMenu(act, deviceMenu(d));
 }
@@ -299,7 +301,8 @@ function deviceMenu(d) {
   return [
     { label: "Install", icon: "upload", action: () => openInstall(n), disabled: !d.valid },
     { label: "Validate", icon: "validate", action: () => validateDevice(n) },
-    { label: "Builds and logs", icon: "history", action: () => openBuilds(n) },
+    { label: "Logs", icon: "logs", action: () => openDeviceLogs(n) },
+    { label: "Build history", icon: "history", action: () => openBuilds(n) },
     { label: "Clean build files", icon: "broom", action: () => openInstall(n, null, { clean: true }), disabled: !d.valid },
     { label: "Download latest image", icon: "download", disabled: !(lb && lb.status === "success"),
       action: () => { location.href = `/images/${n}/${lb.id}/ota_with_rcp_image`; } },
@@ -391,7 +394,7 @@ function renderDrawer() {
     <div class="dr-foot">
       <button class="btn primary block" onclick="openEditor('${n}')">${icon("pencil")}Edit</button>
       <button class="btn block" onclick="openInstall('${n}')" ${d.valid ? "" : "disabled"}>${icon("upload")}Install</button>
-      <button class="btn block" onclick="openBuilds('${n}')">${icon("logs")}Logs</button>
+      <button class="btn block" onclick="openDeviceLogs('${n}')">${icon("logs")}Logs</button>
     </div>`;
 }
 
@@ -571,7 +574,7 @@ async function wizFinish() {
     const keyHtml = r.generated_key ? `<h3>OTA key</h3>
       <div class="warnbox">Shown once. It is stored in secrets.yaml on the builder; keep a copy if you need it elsewhere.</div>
       <p class="keybox"><code id="newkey">${esc(r.generated_key)}</code></p>
-      <button class="btn" onclick="navigator.clipboard.writeText($('#newkey').textContent)">Copy key</button>` : "";
+      <button class="btn" onclick="copyText($('#newkey').textContent)">Copy key</button>` : "";
     openModal(`Created ${r.name}`, `<p>Wrote <code>/config/${esc(r.name)}.yaml</code>.</p>${issuesHtml(r.issues, false)}${keyHtml}`,
       `<button class="btn" onclick="closeModal();openEditor('${esc(r.name)}')">${icon("pencil")}Edit</button><button class="btn primary" onclick="openInstall('${esc(r.name)}')">${icon("upload")}Install</button>`);
   } catch (e) {
@@ -642,7 +645,8 @@ async function openEditor(name) {
   $("#ed-menu").onclick = (e) => showMenu(e.currentTarget, [
     { label: "Validate", icon: "validate", action: editorValidate },
     { label: "Clean build files", icon: "broom", action: () => editorInstall({ clean: true }) },
-    { label: "Builds and logs", icon: "logs", action: () => openBuilds(name) },
+    { label: "Logs", icon: "logs", action: () => openDeviceLogs(name) },
+    { label: "Build history", icon: "history", action: () => openBuilds(name) },
     { label: "Secrets", icon: "key", action: openSecrets },
   ]);
   cm.focus();
@@ -791,7 +795,16 @@ function lineClass(line) {
   return "";
 }
 
-function consoleWriter(el) {
+const ANSI_RE = /\x1b\[[0-9;]*m/g;
+
+function deviceLineClass(line) {
+  const m = /^([EWIDV]) \(/.exec(line);
+  if (m) return { E: "e", W: "w", I: "", D: "d", V: "d" }[m[1]];
+  if (/^--- /.test(line)) return "h";
+  return "d";
+}
+
+function consoleWriter(el, classify = lineClass) {
   let partial = "";
   const write = (text) => {
     if (!el.isConnected) return;
@@ -801,7 +814,7 @@ function consoleWriter(el) {
     const frag = document.createDocumentFragment();
     for (const line of parts) {
       const span = document.createElement("span");
-      const cls = lineClass(line);
+      const cls = classify(line);
       if (cls) span.className = cls;
       span.textContent = line + "\n";
       frag.appendChild(span);
@@ -831,7 +844,8 @@ async function openInstall(name, buildId = null, opts = {}) {
         <span class="d">Build, then download the OTA image or the full flash parts.</span></span></button>
     </div>
     ${buildId ? "" : `<div class="opts"><label class="toggle"><input type="checkbox" id="opt-rcp"> Rebuild radio (RCP) firmware</label>
-      <label class="toggle"><input type="checkbox" id="opt-clean" ${opts.clean ? "checked" : ""}> Clean build files first</label></div>`}
+      <label class="toggle"><input type="checkbox" id="opt-clean" ${opts.clean ? "checked" : ""}> Clean build files first</label></div>
+      <p class="small muted" style="margin:8px 0 0">Builds are incremental, and an unchanged config reuses its last build. Clean build files forces a full rebuild.</p>`}
     <details style="margin-top:14px"><summary class="muted">Router runs firmware with a different OTA key?</summary>
       <div class="field" style="margin-top:8px"><input id="opt-key" type="password" placeholder="old OTA key, used for this push only"></div></details>
     <div id="inst-err" style="margin-top:14px"></div>`,
@@ -846,7 +860,10 @@ async function startInstall(name, mode, buildId) {
   else { body.rebuild_rcp = $("#opt-rcp").checked; body.clean = $("#opt-clean").checked; }
   try {
     const r = await api("POST", `/api/devices/${name}/install`, body);
-    showConsole(name, r.build.id, mode, r.build.status !== "running" ? (mode === "ota" ? "push" : "done") : "build", Date.now());
+    const b = r.build;
+    if (r.up_to_date) return showConsole(name, b.id, mode, "uptodate", Date.now(), null, `The router already runs ${b.version}, built from this exact config.`);
+    const note = r.reused ? `Nothing changed since build ${b.id}; using it instead of rebuilding (Clean build files forces a rebuild).` : "";
+    showConsole(name, b.id, mode, b.status !== "running" ? (mode === "ota" ? "push" : "done") : "build", Date.now(), null, note);
   } catch (e) {
     $("#inst-err").innerHTML = `<div class="warnbox">${esc(e.message)}</div>${e.data && e.data.issues ? issuesHtml(e.data.issues, false) : ""}`;
     $$(".mode").forEach((b) => { b.disabled = b.dataset.m === "ota" && !state.devices.find((d) => d.name === name)?.address; });
@@ -861,7 +878,7 @@ async function openInstallLog(name, id) {
   showConsole(name, id, mode, "build", started, b.finished ? Date.parse(b.finished) + state.skew : null);
 }
 
-function showConsole(name, id, mode, phase, startedAt, finishedAt = null) {
+function showConsole(name, id, mode, phase, startedAt, finishedAt = null, note = "") {
   const base = `/images/${esc(name)}/${esc(id)}`;
   openModal(`Install — ${name}`, `<pre class="console" id="con"></pre>
     <div id="result" class="result run"><div class="spin"></div><span id="phase">Preparing...</span><span class="sub" id="phase-sub">${esc(id)}</span></div>
@@ -884,6 +901,11 @@ function showConsole(name, id, mode, phase, startedAt, finishedAt = null) {
     el.innerHTML = `${cls === "run" ? `<div class="spin"></div>` : icon(cls === "ok" ? "check" : "alert")}<span>${esc(text)}</span><span class="sub">${esc(sub)}</span>`;
     if (cls !== "run") { finishedAt = finishedAt || Date.now(); tickClock(); clearInterval(poll.clock); }
   };
+  if (note) out.write(`== ${note}\n`);
+  if (phase === "uptodate") {
+    $("#inst-done").innerHTML = mode === "ota" ? "" : doneHtml(name, id, mode);
+    return setResult("ok", "Already up to date", id);
+  }
   const tick = async () => {
     if (!$("#con")) return;
     let delay = 1500;
@@ -938,6 +960,64 @@ function doneHtml(name, id, mode) {
     <p class="small muted">The OTA image goes to the router's /ota/upload (or its web UI); the full flash parts are listed in the manifest.</p></div>`;
 }
 
+// ---------- live device log ----------
+async function openDeviceLogs(name) {
+  openModal(`Logs — ${name}`, `<pre class="console" id="devlog"></pre>
+    <div id="result" class="result run"><div class="spin"></div><span id="phase">Connecting to the router...</span><span class="sub"></span></div>`,
+    `<span class="timer" id="devlog-state"></span>
+     <button class="iconbtn" id="devlog-save" title="Save log">${icon("download")}</button>
+     <button class="btn" onclick="openBuilds('${esc(name)}')">${icon("history")}Build history</button>
+     <button class="btn" onclick="closeModal()">Close</button>`, stopPoll, true);
+  const el = $("#devlog");
+  const out = consoleWriter(el, deviceLineClass);
+  let since = 0, text = "", failures = 0;
+  $("#devlog-save").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = `${name}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "")}.log`;
+    a.click();
+  };
+  const banner = (cls, msg, sub = "") => {
+    const r = $("#result");
+    if (!r) return;
+    if (!cls) { r.classList.add("hidden"); return; }
+    r.className = `result ${cls}`;
+    r.innerHTML = `${cls === "run" ? `<div class="spin"></div>` : icon(cls === "ok" ? "check" : "alert")}<span>${esc(msg)}</span><span class="sub">${sub}</span>`;
+  };
+  const tick = async () => {
+    if (!$("#devlog")) return;
+    let delay = 1000;
+    try {
+      const r = await api("GET", `/api/devices/${name}/device-log?since=${since}`);
+      if (r.error) {
+        failures++;
+        if (r.unsupported) {
+          return banner("err", "No live log on this firmware", `${esc(r.error)} <button class="btn sm" onclick="openInstall('${esc(name)}')">Install</button>`);
+        }
+        banner("err", r.offline ? "Router unreachable, retrying..." : r.error, r.offline ? esc(r.error) : "");
+        $("#devlog-state").textContent = "disconnected";
+        delay = Math.min(10000, 1000 * failures);
+      } else if (r.busy) {
+        $("#devlog-state").textContent = "paused while an update uploads";
+      } else {
+        failures = 0;
+        banner(null);
+        $("#devlog-state").textContent = "live";
+        if (r.restarted && since) out.write("--- router restarted ---\n");
+        if (r.dropped) out.write("--- some output was dropped (buffer full) ---\n");
+        const chunk = (r.text || "").replace(ANSI_RE, "").replace(/\r/g, "");
+        if (chunk) { out.write(chunk); text += chunk; }
+        since = r.next;
+      }
+    } catch (e) {
+      console.error(e);
+      delay = 3000;
+    }
+    poll.timer = setTimeout(tick, delay);
+  };
+  tick();
+}
+
 // ---------- builds & logs ----------
 async function openBuilds(name) {
   const [builds, logs] = await Promise.all([api("GET", `/api/devices/${name}/builds`), api("GET", `/api/devices/${name}/logs`)]);
@@ -952,7 +1032,7 @@ async function openBuilds(name) {
       <button class="iconbtn bare" title="Delete build" ${b.status === "running" ? "disabled" : ""} onclick="deleteBuild('${n}','${esc(b.id)}')">${icon("trash")}</button>
     </td></tr>`).join("");
   const events = logs.events.slice().reverse().map((e) => `<div class="small" style="padding:3px 0"><span class="muted">${esc(e.time.replace("T", " "))}</span> ${esc(e.text)}</div>`).join("");
-  openModal(`Builds and logs — ${name}`, `
+  openModal(`Build history — ${name}`, `
     ${builds.length ? `<table><thead><tr><th>Build</th><th>ESP-IDF</th><th>Chips</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="muted">No builds yet.</p>`}
     <h3>Router events</h3>${events || `<p class="muted">No events.</p>`}`,
     `<button class="btn primary" onclick="closeModal()">Close</button>`);
@@ -993,17 +1073,63 @@ async function openDiscover() {
 async function openSecrets() {
   let list = [], err = "";
   try { list = (await api("GET", "/api/secrets")).secrets; } catch (e) { err = e.message; }
-  const rows = list.map((s) => `<tr><td><code>${esc(s.name)}</code></td><td class="muted">${s.set ? "&bull;".repeat(Math.min(s.length, 12)) + ` (${s.length})` : "empty"}</td>
-    <td class="acts"><button class="btn sm" onclick="setSecret('${esc(s.name)}')">Change</button>
+  const rows = list.map((s) => `<tr><td><code>${esc(s.name)}</code></td>
+    <td><span class="secret-val muted" data-s="${esc(s.name)}">${s.set ? "&bull;".repeat(Math.min(s.length, 12)) + ` (${s.length})` : "empty"}</span></td>
+    <td class="acts"><button class="iconbtn bare" title="Show" onclick="toggleSecret(this,'${esc(s.name)}')">${icon("eye")}</button>
+    <button class="iconbtn bare" title="Copy" onclick="copySecret(this,'${esc(s.name)}')">${icon("copy")}</button>
+    <button class="btn sm" onclick="setSecret('${esc(s.name)}')">Change</button>
     ${/_ota_key$/.test(s.name) ? `<button class="btn sm" onclick="genSecret('${esc(s.name)}', true)">Generate</button>` : ""}
     <button class="iconbtn bare" title="Delete" onclick="delSecret('${esc(s.name)}')">${icon("trash")}</button></td></tr>`).join("");
   openModal("Secrets", `${err ? `<div class="warnbox">${esc(err)}</div>` : ""}
-    <p class="muted">Stored in <code>/config/secrets.yaml</code> on the builder and referenced from device configs as <code>!secret name</code>. Values are never sent back to the browser.</p>
+    <p class="muted">Stored in <code>/config/secrets.yaml</code> on the builder and referenced from device configs as <code>!secret name</code>. Values stay hidden until you show or copy one.</p>
     <table><thead><tr><th>Name</th><th>Value</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="3" class="muted">No secrets yet.</td></tr>`}</tbody></table>
     <h3>Add</h3><div class="grid2"><div class="field"><input id="sec-name" placeholder="name, e.g. home_wifi_password"></div>
     <div class="field"><input id="sec-val" type="password" placeholder="value"></div></div>
     <div class="row"><button class="btn primary" onclick="addSecret()">Save</button><button class="btn" onclick="genSecret($('#sec-name').value, false)">Generate OTA key</button></div>
     <div id="sec-out" style="margin-top:12px"></div>`, `<button class="btn primary" onclick="closeModal()">Close</button>`);
+}
+
+// navigator.clipboard only exists on HTTPS/localhost; the builder is usually plain HTTP on the LAN.
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand("copy");
+  ta.remove();
+  if (!ok) throw new Error("the browser refused to copy");
+}
+
+async function toggleSecret(btn, name) {
+  const cell = $(`.secret-val[data-s="${CSS.escape(name)}"]`);
+  if (cell.dataset.masked !== undefined) {
+    cell.innerHTML = cell.dataset.masked;
+    cell.classList.add("muted");
+    delete cell.dataset.masked;
+    btn.innerHTML = icon("eye");
+    btn.title = "Show";
+    return;
+  }
+  try {
+    const r = await api("GET", `/api/secrets/${encodeURIComponent(name)}`);
+    cell.dataset.masked = cell.innerHTML;
+    cell.innerHTML = `<code class="revealed">${esc(r.value)}</code>`;
+    cell.classList.remove("muted");
+    btn.innerHTML = icon("eyeoff");
+    btn.title = "Hide";
+  } catch (e) { alert(e.message); }
+}
+
+async function copySecret(btn, name) {
+  try {
+    const r = await api("GET", `/api/secrets/${encodeURIComponent(name)}`);
+    await copyText(r.value);
+    btn.innerHTML = icon("ok");
+    setTimeout(() => { btn.innerHTML = icon("copy"); }, 1200);
+  } catch (e) { alert(`Could not copy: ${e.message}`); }
 }
 
 async function addSecret() {
@@ -1026,7 +1152,7 @@ async function genSecret(name, exists) {
     const r = await api("PUT", `/api/secrets/${encodeURIComponent(name)}`, { generate: true });
     await openSecrets();
     $("#sec-out").innerHTML = `<div class="warnbox">New key for <code>${esc(name)}</code>, shown once:</div><p class="keybox"><code id="genkey">${esc(r.generated)}</code></p>
-      <button class="btn" onclick="navigator.clipboard.writeText($('#genkey').textContent)">Copy</button>`;
+      <button class="btn" onclick="copyText($('#genkey').textContent)">Copy</button>`;
   } catch (e) { alert(e.message); }
 }
 
