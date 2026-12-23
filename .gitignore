@@ -1,0 +1,10 @@
+secrets/
+secrets.yaml
+.env
+otbr-ota-key-*.txt
+__pycache__/
+*.pyc
+.pytest_cache/
+/config/
+/data/
+.DS_Store
