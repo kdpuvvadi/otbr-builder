@@ -1,0 +1,21 @@
+:root, [data-md-color-scheme="default"], [data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #2f8fce;
+  --md-primary-fg-color--light: #5aa9dc;
+  --md-primary-fg-color--dark: #1f6fa3;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #161616;
+}
+
+.md-header__button.md-logo img, .md-header__button.md-logo svg { height: 1.8rem; }
+
+/* Configuration variable lists, ESPHome style */
+.md-typeset dl dt { font-weight: 600; margin-top: 1em; }
+.md-typeset dl dd { margin-left: 1.2em; }
+
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .8rem; margin: 1.2rem 0; }
+.grid-cards a { display: block; padding: .9rem 1rem; border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: .4rem; color: inherit; }
+.grid-cards a:hover { border-color: var(--md-primary-fg-color); }
+.grid-cards a strong { display: block; color: var(--md-primary-fg-color); margin-bottom: .2rem; }
