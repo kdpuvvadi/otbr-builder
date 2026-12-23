@@ -64,7 +64,8 @@ if [[ "$REBUILD_RCP" == 1 || ! -f "$RCP_DIR/build/esp_ot_rcp.bin" ]]; then
   rm -rf "$RCP_DIR"
   mkdir -p "$(dirname "$RCP_DIR")"
   cp -r "$IDF_PATH/examples/openthread/ot_rcp" "$RCP_DIR"
-  rm -rf "$RCP_DIR/build" "$RCP_DIR/sdkconfig"
+  # dependencies.lock holds paths relative to the IDF tree, which break in the copy.
+  rm -rf "$RCP_DIR/build" "$RCP_DIR/sdkconfig" "$RCP_DIR/dependencies.lock" "$RCP_DIR/managed_components"
   # ot_rcp hardcodes the Spinel baud rate; the host side reads CONFIG_OTBR_RCP_UART_BAUD.
   sed -i -E "s/(\.baud_rate *= *)460800/\1$RCP_BAUD/" "$RCP_DIR/main/esp_ot_config.h"
   grep -q "baud_rate *= *$RCP_BAUD" "$RCP_DIR/main/esp_ot_config.h" || { echo "could not set RCP baud rate"; exit 1; }
