@@ -6,6 +6,8 @@ is a YAML file checked against a schema. Pick a board preset (pins included) or 
 host + radio co-processor (RCP) wiring. Then install over the network, over USB from the browser,
 or by download.
 
+**Documentation: <https://kdpuvvadi.github.io/otbr-builder/>**
+
 ```
 firmware/              pinned esp-thread-br ref + patch, ESP-IDF versions (idf.yaml)
 components/otbr_ota/   OTA endpoint compiled into the router firmware (:8081)
