@@ -119,7 +119,7 @@ def cached_device(name):
 
 def router(name):
     """Router state for a device (caller holds state_lock)."""
-    return routers.setdefault(name, {"url": "", "status": None, "error": None, "checked": None, "events": []})
+    return routers.setdefault(name, {"url": "", "status": None, "error": None, "checked": None, "last_ok": None, "events": []})
 
 
 def add_event(name, text):
@@ -489,7 +489,7 @@ def poll_once(name, last):
     with state_lock:
         r = router(name)
         if r["url"] != url:
-            r.update(url=url, status=None, error=None, checked=None)
+            r.update(url=url, status=None, error=None, checked=None, last_ok=None)
         uploading = active_pushes.get(name, {}).get("uploading")
     if not url or uploading:
         # The router's single-threaded OTA server is busy taking the upload; a poll would only time out.
@@ -504,6 +504,8 @@ def poll_once(name, last):
         r = router(name)
         if r["url"] == url:
             r.update(status=status, error=None if status else str(error), checked=now_iso())
+            if status:
+                r["last_ok"] = r["checked"]
             if text != last:
                 add_event(name, text)
             follow_push(name, status, text, text != last)
@@ -573,7 +575,7 @@ def index():
 def info():
     idf = chip_db.idf_info()
     return jsonify(idf=idf, releases=idf_releases.supported(), installed=idf_releases.installed(),
-                   public_url=PUBLIC_URL, building=dict(current_build) if build_lock.locked() else None)
+                   public_url=PUBLIC_URL, now=now_iso(), building=dict(current_build) if build_lock.locked() else None)
 
 
 @app.get("/api/schema")
@@ -607,7 +609,7 @@ def device_card(name):
         "warnings": sum(i["level"] == "warning" for i in issues),
         "device": device.summary() if device else None,
         "address": device.address if device else config_address(name),
-        "router": {k: r[k] for k in ("url", "status", "error", "checked")},
+        "router": {k: r[k] for k in ("url", "status", "error", "checked", "last_ok")},
         "push": {k: push[k] for k in ("build_id", "version")} if push else None,
         "last_build": build_json(builds[0]) if builds else None,
         "deployed": build_json(deployed) if deployed else None,
@@ -679,7 +681,7 @@ def validate_device(name):
 def device_status(name):
     with state_lock:
         r = router(name)
-        return jsonify({k: r[k] for k in ("url", "status", "error", "checked")})
+        return jsonify({k: r[k] for k in ("url", "status", "error", "checked", "last_ok")})
 
 
 @app.get("/api/devices/<name>/logs")
