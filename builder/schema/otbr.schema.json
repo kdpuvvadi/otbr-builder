@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://otbr-builder.local/otbr.schema.json",
+  "title": "OTBR device",
+  "description": "One border router: board, ESP-IDF, Wi-Fi, OTA and Thread settings. Enums marked x-generated are filled in by the builder from builder/boards, builder/chips.py and firmware/idf.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["otbr", "board"],
+  "properties": {
+    "otbr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+          "description": "Device name: lowercase letters, digits and dashes; also the config file name."
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9.:\\[\\]-]+$",
+          "description": "Router IP or hostname, optionally with :port (OTA endpoint, default port 8081)."
+        },
+        "comment": {"type": "string"}
+      }
+    },
+    "board": {
+      "description": "A preset board id, or a custom board with explicit chips and pins.",
+      "oneOf": [
+        {"$ref": "#/$defs/boardId"},
+        {"$ref": "#/$defs/customBoard"}
+      ]
+    },
+    "esp_idf": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^(recommended|v\\d+\\.\\d+(\\.\\d+)?)$",
+          "default": "recommended",
+          "description": "ESP-IDF release tag (e.g. v6.1.1) or \"recommended\" for the version tested with this firmware."
+        },
+        "sdkconfig": {
+          "$ref": "#/$defs/sdkconfig",
+          "description": "Host (border router) sdkconfig overrides, applied after the builder's settings."
+        },
+        "rcp_sdkconfig": {
+          "$ref": "#/$defs/sdkconfig",
+          "description": "RCP (ot_rcp) sdkconfig overrides, applied after the builder's settings."
+        }
+      }
+    },
+    "wifi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ssid"],
+      "description": "Omit to boot into the SoftAP setup portal (ESP-ThreadBR-XXXX at http://192.168.4.1).",
+      "properties": {
+        "ssid": {"type": "string", "minLength": 1, "maxLength": 32},
+        "password": {"type": "string", "maxLength": 63}
+      }
+    },
+    "ota": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,128}$",
+          "description": "OTA key (32-128 chars of A-Z a-z 0-9 _ -); keep it in secrets.yaml. Only its SHA-256 is compiled in."
+        },
+        "mark_valid_after": {
+          "$ref": "#/$defs/duration",
+          "default": "60s",
+          "description": "Healthy uptime before a new image is marked valid; a reboot before that rolls back."
+        },
+        "port": {"type": "integer", "minimum": 1, "maximum": 65535, "default": 8081}
+      }
+    },
+    "thread": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "auto_start": {
+          "type": "boolean",
+          "default": true,
+          "description": "Join Wi-Fi and form or resume the Thread network on boot."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "boardId": {
+      "type": "string",
+      "enum": [],
+      "x-generated": "boards"
+    },
+    "hostChip": {"type": "string", "enum": [], "x-generated": "host_chips"},
+    "rcpChip": {"type": "string", "enum": [], "x-generated": "rcp_chips"},
+    "flashSize": {"type": "string", "enum": [], "x-generated": "flash_sizes"},
+    "baudRate": {"type": "integer", "enum": [], "x-generated": "baud_rates"},
+    "gpio": {"type": "integer", "minimum": 0, "maximum": 63},
+    "optionalGpio": {
+      "oneOf": [{"$ref": "#/$defs/gpio"}, {"type": "null"}],
+      "description": "null keeps the chip's UART0 default pin."
+    },
+    "duration": {"type": "string", "pattern": "^\\d+(s|m|h)$"},
+    "sdkconfig": {
+      "type": "object",
+      "propertyNames": {"pattern": "^CONFIG_[A-Z0-9_]+$"},
+      "additionalProperties": {"type": ["boolean", "integer", "string"]}
+    },
+    "customBoard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"const": "custom"},
+        "base": {
+          "$ref": "#/$defs/boardId",
+          "description": "Start from this preset; keys given here override it."
+        },
+        "host": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chip": {"$ref": "#/$defs/hostChip"},
+            "flash_size": {"$ref": "#/$defs/flashSize"}
+          }
+        },
+        "rcp": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "chip": {"$ref": "#/$defs/rcpChip"},
+            "reset_pin": {"$ref": "#/$defs/gpio", "description": "Host GPIO wired to the RCP's EN/reset."},
+            "boot_pin": {"$ref": "#/$defs/gpio", "description": "Host GPIO wired to the RCP's boot strapping pin."}
+          }
+        },
+        "uart": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "host_tx_pin": {"$ref": "#/$defs/gpio", "description": "Host TX, wired to the RCP's RX."},
+            "host_rx_pin": {"$ref": "#/$defs/gpio", "description": "Host RX, wired to the RCP's TX."},
+            "rcp_tx_pin": {"$ref": "#/$defs/optionalGpio", "description": "RCP TX pin (on the RCP chip)."},
+            "rcp_rx_pin": {"$ref": "#/$defs/optionalGpio", "description": "RCP RX pin (on the RCP chip)."},
+            "baud_rate": {"$ref": "#/$defs/baudRate"}
+          }
+        }
+      },
+      "if": {"not": {"required": ["base"]}},
+      "then": {
+        "required": ["type", "host", "rcp", "uart"],
+        "properties": {
+          "host": {"required": ["chip", "flash_size"]},
+          "rcp": {"required": ["chip", "reset_pin", "boot_pin"]},
+          "uart": {"required": ["host_tx_pin", "host_rx_pin"]}
+        }
+      }
+    }
+  }
+}
