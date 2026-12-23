@@ -798,7 +798,7 @@ function lineClass(line) {
 const ANSI_RE = /\x1b\[[0-9;]*m/g;
 
 function deviceLineClass(line) {
-  const m = /^([EWIDV]) \(/.exec(line);
+  const m = /^([EWIDV]) ?\(/.exec(line);
   if (m) return { E: "e", W: "w", I: "", D: "d", V: "d" }[m[1]];
   if (/^--- /.test(line)) return "h";
   return "d";
