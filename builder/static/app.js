@@ -170,7 +170,10 @@ function routerStatus(d) {
 
 function updateAvailable(d) {
   const st = d.router.status;
-  return !!(d.device && st && d.last_build && d.last_build.status === "success" && st.version !== d.last_build.version);
+  const last = d.last_build;
+  if (!(d.device && st && last && last.status === "success")) return false;
+  // The version is release + ESP-IDF, so a changed config keeps it; compare with the build last installed too.
+  return st.version !== last.version || !!(d.deployed && d.deployed.id !== last.id);
 }
 
 function deviceTags(d) {

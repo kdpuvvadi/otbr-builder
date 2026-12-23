@@ -142,3 +142,25 @@ def test_migration(client):
 
 def test_version_is_calendar_versioned():
     assert re.fullmatch(r"\d{4}\.(0[1-9]|1[0-2])\.\d+", app_mod.VERSION)
+
+
+def test_build_version_is_release_and_idf(client, monkeypatch):
+    c, _, _ = client
+    c.put("/api/secrets/x4_ota_key", json={"generate": True})
+    c.post("/api/devices", json={"name": "x4"})
+    _, device, _ = app_mod.load_device("x4")
+
+    class NoThread:
+        def __init__(self, *a, **k): pass
+        def start(self): pass
+    monkeypatch.setattr(app_mod.threading, "Thread", NoThread)
+    meta = app_mod.start_build(device, "download")
+    assert meta["version"] == f"{app_mod.VERSION}-{device.idf_version}"
+    assert not meta["version"].startswith(meta["id"])
+    app_mod.build_lock.release()
+
+
+def test_latest_deployed_goes_by_install_time():
+    builds = [{"id": "c"}, {"id": "b", "deployed": "2026-12-23T10:00:00"}, {"id": "a", "deployed": "2026-12-23T11:00:00"}]
+    assert app_mod.latest_deployed(builds)["id"] == "a"
+    assert app_mod.latest_deployed([{"id": "c"}]) is None

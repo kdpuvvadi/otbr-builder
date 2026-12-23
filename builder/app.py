@@ -199,12 +199,17 @@ def reusable_build(device):
     return None
 
 
+def latest_deployed(builds):
+    """The build most recently installed on the router (mark_deployed time), or None."""
+    return max((b for b in builds if b.get("deployed")), key=lambda b: b["deployed"], default=None)
+
+
 def prune_builds(name):
     """Keep the newest build, the newest successful one and the one last installed (plus any being built or pushed)."""
     builds = all_builds(name)
     keep = {b["id"] for b in builds[:1]}
     keep |= {next((b["id"] for b in builds if b["status"] == "success"), None)}
-    keep |= {max((b for b in builds if b.get("deployed")), key=lambda b: b["deployed"], default={}).get("id")}
+    keep |= {(latest_deployed(builds) or {}).get("id")}
     keep |= {b["id"] for b in builds if b["status"] == "running"}
     with state_lock:
         keep |= {p["build_id"] for p in active_pushes.values() if p.get("device") == name}
@@ -221,7 +226,7 @@ def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
         build_id = datetime.now().strftime("%Y%m%d-%H%M%S")
         out = device_builds_dir(device.name) / build_id
         out.mkdir(parents=True)
-        version = f"{build_id}-{device.idf_version}"
+        version = f"{VERSION}-{device.idf_version}"
         inputs = device_inputs(device, version)
         for name, content in ((BUILD_INPUTS_FILE, json.dumps(inputs)), (BUILD_KEY_FILE, device.ota_key)):
             path = out / name
@@ -657,7 +662,7 @@ def device_card(name):
         r = dict(router(name))
         push = active_pushes.get(name)
     builds = all_builds(name)
-    deployed = next((b for b in builds if b.get("deployed")), None)
+    deployed = latest_deployed(builds)
     return {
         "name": name,
         "valid": device is not None,
@@ -811,7 +816,8 @@ def install(name):
             return jsonify(build=build_json(meta), reused=True), 200
         with state_lock:
             running = (router(name).get("status") or {}).get("version")
-        if running == meta["version"]:
+        # The version is not unique per build (release + ESP-IDF), so also require this to be the last build installed.
+        if running == meta["version"] and (latest_deployed(all_builds(name)) or {}).get("id") == meta["id"]:
             return jsonify(build=build_json(meta), reused=True, up_to_date=True), 200
         try:
             result = start_push(device, meta, key, body.get("image_base"))
