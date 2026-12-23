@@ -29,6 +29,9 @@ echo "PUBLIC_URL=http://<this-host-ip>:8090" > .env    # optional: TZ=..., OTBR_
 docker compose up -d                                   # dashboard: http://<this-host-ip>:8090
 ```
 
+The ESP-IDF install (`/opt/esp`, several GB) lives inside the container unless you uncomment the
+`./esp` volume; without it, the first build after each container update downloads ESP-IDF again.
+
 The dashboard shows a banner when a newer release is out (it checks GitHub every 6 hours; set
 `OTBR_UPDATE_CHECK=0` to turn that off). To update: `docker compose pull && docker compose up -d`.
 
