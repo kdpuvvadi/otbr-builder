@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -137,3 +138,7 @@ def test_migration(client):
     assert not card["valid"]  # placeholder key must be replaced
     assert card["last_build"]["id"] == "20261223-080645"
     assert migrate.run() == []
+
+
+def test_version_is_calendar_versioned():
+    assert re.fullmatch(r"\d{4}\.(0[1-9]|1[0-2])\.\d+", app_mod.VERSION)

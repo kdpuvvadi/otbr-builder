@@ -207,7 +207,7 @@ async function loadMeta() {
   state.boards = boards;
   state.chips = Object.fromEntries(chips.map((c) => [c.id, c]));
   state.schema = schema;
-  $("#foot").innerHTML = `<span>OTBR Builder</span><span>ESP-IDF recommended ${esc(info.idf.recommended)}</span><span>minimum ${esc(info.idf.minimum)}</span>`;
+  $("#foot").innerHTML = `<span>OTBR Builder ${esc(info.version)}</span><span>ESP-IDF recommended ${esc(info.idf.recommended)}</span><span>minimum ${esc(info.idf.minimum)}</span>`;
 }
 
 function setInfo(info) {

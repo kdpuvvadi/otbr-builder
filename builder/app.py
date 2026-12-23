@@ -30,6 +30,7 @@ DEFAULT_OTA_PORT = 8081
 MESHCOP_SERVICE = "_meshcop._udp.local."
 MDNS_HOSTNAME = "esp-ot-br.local."
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
+VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").is_file() else "dev"
 BUILD_SH = os.environ.get("OTBR_BUILD_SH", str(PACKAGE / "build.sh"))
 POLL_INTERVAL_S = 3
 MAX_EVENTS = 50
@@ -620,7 +621,7 @@ def index():
 @app.get("/api/info")
 def info():
     idf = chip_db.idf_info()
-    return jsonify(idf=idf, releases=idf_releases.supported(), installed=idf_releases.installed(),
+    return jsonify(version=VERSION, idf=idf, releases=idf_releases.supported(), installed=idf_releases.installed(),
                    public_url=PUBLIC_URL, now=now_iso(), building=dict(current_build) if build_lock.locked() else None)
 
 
