@@ -1,0 +1,97 @@
+diff --git a/examples/basic_thread_border_router/main/esp_ot_br.c b/examples/basic_thread_border_router/main/esp_ot_br.c
+index 9b14c62..cb5bec1 100644
+--- a/examples/basic_thread_border_router/main/esp_ot_br.c
++++ b/examples/basic_thread_border_router/main/esp_ot_br.c
+@@ -29,6 +29,7 @@
+ 
+ #include "border_router_launch.h"
+ #include "esp_br_web.h"
++#include "otbr_ota.h"
+ 
+ #define TAG "esp_ot_br"
+ 
+@@ -103,6 +104,7 @@ void app_main(void)
+ #if CONFIG_OPENTHREAD_BR_START_WEB
+     esp_br_web_start("/spiffs");
+ #endif
++    ESP_ERROR_CHECK(otbr_ota_init());
+ 
+     launch_openthread_border_router(&openthread_config, &rcp_update_config);
+ }
+diff --git a/examples/basic_thread_border_router/main/esp_ot_config.h b/examples/basic_thread_border_router/main/esp_ot_config.h
+index 1ea0992..0473586 100644
+--- a/examples/basic_thread_border_router/main/esp_ot_config.h
++++ b/examples/basic_thread_border_router/main/esp_ot_config.h
+@@ -24,7 +24,7 @@
+             .port = 1,                                     \
+             .uart_config =                                 \
+                 {                                          \
+-                    .baud_rate = 460800,                   \
++                    .baud_rate = CONFIG_OTBR_RCP_UART_BAUD, \
+                     .data_bits = UART_DATA_8_BITS,         \
+                     .parity = UART_PARITY_DISABLE,         \
+                     .stop_bits = UART_STOP_BITS_1,         \
+@@ -67,7 +67,11 @@
+ 
+ #if CONFIG_AUTO_UPDATE_RCP
+ 
+-#if defined(CONFIG_ESP_BR_H2_TARGET)
++#if defined(CONFIG_OTBR_RCP_TARGET_ESP32C5)
++#define ESP_BR_RCP_TARGET_ID ESP32C5_CHIP
++#elif defined(CONFIG_OTBR_RCP_TARGET_ESP32S31)
++#define ESP_BR_RCP_TARGET_ID ESP32S31_CHIP
++#elif defined(CONFIG_ESP_BR_H2_TARGET)
+ #define ESP_BR_RCP_TARGET_ID ESP32H2_CHIP
+ #elif defined(CONFIG_ESP_BR_C6_TARGET)
+ #define ESP_BR_RCP_TARGET_ID ESP32C6_CHIP
+diff --git a/examples/basic_thread_border_router/main/idf_component.yml b/examples/basic_thread_border_router/main/idf_component.yml
+index d4124c4..6df36d0 100644
+--- a/examples/basic_thread_border_router/main/idf_component.yml
++++ b/examples/basic_thread_border_router/main/idf_component.yml
+@@ -9,6 +9,8 @@ dependencies:
+     path: ../../../components/esp_br_http_ota
+   esp_ot_br_server:
+     path: ../../../components/esp_ot_br_server
++  otbr_ota:
++    path: ../../../../components/otbr_ota
+   thread_border_router:
+     path: ../../common/thread_border_router
+   protocol_examples_common:
+diff --git a/examples/basic_thread_border_router/partitions.csv b/examples/basic_thread_border_router/partitions.csv
+index be3d49b..d105c73 100644
+--- a/examples/basic_thread_border_router/partitions.csv
++++ b/examples/basic_thread_border_router/partitions.csv
+@@ -6,4 +6,4 @@ phy_init,   data, phy,      , 0x1000,
+ ota_0,      app,  ota_0,    , 2M,
+ ota_1,      app,  ota_1,    , 2M,
+ web_storage,data, spiffs,   , 200K,
+-rcp_fw,     data, spiffs,   , 640K,
++rcp_fw,     data, spiffs,   , 1536K,
+diff --git a/examples/basic_thread_border_router/sdkconfig.defaults b/examples/basic_thread_border_router/sdkconfig.defaults
+index 7517aff..ff3f039 100644
+--- a/examples/basic_thread_border_router/sdkconfig.defaults
++++ b/examples/basic_thread_border_router/sdkconfig.defaults
+@@ -117,3 +117,23 @@ CONFIG_EXAMPLE_ETH_PHY_ADDR=1
+ # http server
+ #
+ CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
++
++#
++# Home Assistant defaults for ESP Thread Border Router / Zigbee Gateway v1.2
++# (ESP32-S3 host + ESP32-H2 RCP). Board and 8MB flash are set above.
++#
++# Auto-connect Wi-Fi and form/resume the Thread network on boot
++CONFIG_OPENTHREAD_BR_AUTO_START=y
++
++# Wi-Fi credentials come from NVS; if missing or connect fails, the BR opens the
++# SoftAP portal (ESP-ThreadBR-XXXX @ http://192.168.4.1). No credentials in source.
++CONFIG_OPENTHREAD_BR_SOFTAP_SETUP=y
++CONFIG_EXAMPLE_WIFI_SSID=""
++CONFIG_EXAMPLE_WIFI_PASSWORD=""
++
++# OTA from Home Assistant (components/otbr_ota): bundle the H2 RCP into
++# build/ota_with_rcp_image, and roll back if a new image never comes up healthy.
++CONFIG_CREATE_OTA_IMAGE_WITH_RCP_FW=y
++CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
++# Room for the extra OTA server alongside the web server, REST and mDNS
++CONFIG_LWIP_MAX_SOCKETS=16

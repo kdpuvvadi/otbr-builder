@@ -1,0 +1,45 @@
+menu "OTBR OTA endpoint"
+
+    config OTBR_OTA_PORT
+        int "HTTP port of the OTA endpoint"
+        default 8081
+        help
+            Port for GET /ota/status and POST /ota/update. Separate from the
+            border router web server on port 80.
+
+    config OTBR_OTA_MARK_VALID_DELAY_S
+        int "Seconds of healthy uptime before a new image is marked valid"
+        default 60
+        help
+            With bootloader rollback enabled, a freshly updated image stays in
+            pending-verify state until it has run this long with the border router
+            web server up. A reboot before that rolls back to the previous image.
+
+endmenu
+
+menu "OTBR radio co-processor"
+
+    config OTBR_RCP_UART_BAUD
+        int "Spinel UART baud rate between host and RCP"
+        default 460800
+        help
+            Must match the baud rate the ot_rcp firmware was built with.
+
+    choice OTBR_RCP_TARGET
+        prompt "RCP chip"
+        default OTBR_RCP_TARGET_ESP32H2
+        help
+            Chip the host flashes when it updates the RCP. ESP32-H2 and ESP32-C6
+            also need the matching upstream ESP_BR_*_TARGET option.
+
+        config OTBR_RCP_TARGET_ESP32H2
+            bool "ESP32-H2"
+        config OTBR_RCP_TARGET_ESP32C6
+            bool "ESP32-C6"
+        config OTBR_RCP_TARGET_ESP32C5
+            bool "ESP32-C5"
+        config OTBR_RCP_TARGET_ESP32S31
+            bool "ESP32-S31"
+    endchoice
+
+endmenu
