@@ -18,10 +18,14 @@ ENV IDF_TOOLS_PATH=/opt/esp/tools \
     CCACHE_DIR=/opt/esp/ccache \
     OTBR_DATA=/data \
     OTBR_CONFIG=/config \
-    OTBR_REPO=/repo
+    OTBR_REPO=/app
 
+# Built from the repo root: the image carries the firmware sources it builds from.
 WORKDIR /app
-COPY . ./builder
+COPY VERSION ./
+COPY firmware ./firmware
+COPY components ./components
+COPY builder ./builder
 RUN chmod +x builder/build.sh \
     && printf '#!/bin/sh\ncd /app && exec /opt/app-venv/bin/python -m builder.wizard "$@"\n' > /usr/local/bin/otbr-wizard \
     && chmod +x /usr/local/bin/otbr-wizard

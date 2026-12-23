@@ -1,0 +1,7 @@
+*
+!VERSION
+!builder/
+!firmware/
+!components/
+**/__pycache__
+**/*.pyc
