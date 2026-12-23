@@ -395,6 +395,7 @@ async function openDrawer(name) {
 function closeDrawer() {
   state.drawer = null;
   $("#drawer").classList.add("hidden");
+  delete $("#drawer").dataset.n;
   render();
 }
 
@@ -421,7 +422,7 @@ function renderDrawer() {
   const events = (state.events[d.name] || []).slice().reverse();
   const reach = d.router.url ? `<span class="tag ${st ? "ok" : "err"}">${st ? "ACTIVE" : "UNREACHABLE"}</span>` : "";
 
-  $("#drawer").innerHTML = `
+  const html = `
     <div class="dr-head"><div style="flex:1;min-width:0"><h2>${n}</h2><div class="file">${n}.yaml</div></div>
       <button class="iconbtn bare" onclick="closeDrawer()" aria-label="Close">${icon("close")}</button></div>
     <div class="dr-body">
@@ -454,6 +455,14 @@ function renderDrawer() {
       <button class="btn block" onclick="openInstall('${n}')" ${d.valid ? "" : "disabled"}>${icon("upload")}Install</button>
       <button class="btn block" onclick="openDeviceLogs('${n}')">${icon("logs")}Logs</button>
     </div>`;
+  const el = $("#drawer");
+  if (el.dataset.n === d.name && el.dataset.html === html) return;
+  const sameDevice = el.dataset.n === d.name;
+  const top = sameDevice ? ($(".dr-body", el) || {}).scrollTop || 0 : 0;
+  el.innerHTML = html;
+  el.dataset.n = d.name;
+  el.dataset.html = html;
+  $(".dr-body", el).scrollTop = top;
 }
 
 // ---------- validate ----------
