@@ -5,45 +5,73 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OTBR Builder</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/lib/codemirror.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/theme/material-darker.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/addon/hint/show-hint.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/addon/fold/foldgutter.min.css">
 <link rel="stylesheet" href="/static/style.css">
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/lib/codemirror.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/mode/yaml/yaml.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/addon/hint/show-hint.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/addon/fold/foldcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/addon/fold/foldgutter.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.18/addon/fold/indent-fold.min.js"></script>
 <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
 </head>
 <body>
-<header>
-  <div class="brand">OTBR Builder</div>
-  <div id="info" class="muted"></div>
+<header class="appbar">
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 48 48"><path d="M24 4 4 20v24h40V20L24 4z" fill="#fff"/>
+      <g fill="none" stroke="#2f8fce" stroke-width="2.6" stroke-linecap="round">
+        <circle cx="24" cy="27" r="3.2" fill="#2f8fce" stroke="none"/>
+        <path d="M17.5 33.5a9 9 0 0 1 0-13M30.5 20.5a9 9 0 0 1 0 13M13 38a15.5 15.5 0 0 1 0-22M35 16a15.5 15.5 0 0 1 0 22"/>
+      </g></svg>
+  </div>
+  <div class="titles">
+    <h1>OTBR Builder</h1>
+    <div class="sub">Build and install firmware for your Thread border routers</div>
+  </div>
   <div class="spacer"></div>
-  <button id="btn-secrets" class="ghost">Secrets</button>
-  <button id="btn-new" class="primary">+ New device</button>
+  <button id="btn-menu" class="iconbtn light" aria-label="Menu"></button>
 </header>
 
-<main>
-  <div id="building" class="banner hidden"></div>
+<main id="dash">
+  <div class="toolbar">
+    <label class="search"><span class="ico" data-icon="search"></span><input id="search" placeholder="Search devices..." autocomplete="off"></label>
+    <div class="viewtoggle">
+      <button data-view="grid" title="Cards"></button>
+      <button data-view="table" title="Table"></button>
+    </div>
+    <button id="btn-filter" class="dashed"><span class="ico" data-icon="filter"></span><span id="filter-label">Filters</span></button>
+  </div>
+  <div class="countline"><span id="count"></span><span id="building" class="building hidden"></span></div>
   <div id="cards" class="cards"></div>
+  <div id="table" class="tablewrap hidden"></div>
   <div id="empty" class="empty hidden">
     <h2>No devices yet</h2>
-    <p>Create one with the wizard: pick a board (or wire your own), ESP-IDF version, Wi-Fi and OTA key.</p>
-    <button class="primary" onclick="openWizard()">+ New device</button>
+    <p>The wizard asks for the board (or your own wiring), ESP-IDF version, Wi-Fi and OTA key, and writes the YAML for you.</p>
+    <button class="btn primary" onclick="openWizard()">New device</button>
   </div>
+  <footer id="foot" class="foot"></footer>
 </main>
 
-<!-- generic modal -->
+<button id="fab" class="fab"><span class="ico" data-icon="plus"></span>New device</button>
+
+<aside id="drawer" class="drawer hidden" aria-label="Device details"></aside>
+
+<section id="editor-page" class="editor-page hidden"></section>
+
 <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="sheet">
     <div class="sheet-head">
       <h2 id="modal-title"></h2>
       <div class="spacer"></div>
-      <button class="ghost icon" onclick="closeModal()" aria-label="Close">&times;</button>
+      <button class="iconbtn light" onclick="closeModal()" aria-label="Close" data-icon="close"></button>
     </div>
     <div id="modal-body" class="sheet-body"></div>
     <div id="modal-foot" class="sheet-foot"></div>
   </div>
 </div>
+
+<div id="menu" class="menu hidden" role="menu"></div>
 
 <script src="/static/app.js"></script>
 </body>
