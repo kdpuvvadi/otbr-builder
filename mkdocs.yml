@@ -1,0 +1,97 @@
+site_name: OTBR Builder
+site_description: Build and install OpenThread Border Router firmware for ESP32 boards from YAML.
+site_url: https://kdpuvvadi.github.io/otbr-builder/
+repo_url: https://github.com/kdpuvvadi/otbr-builder
+repo_name: kdpuvvadi/otbr-builder
+edit_uri: edit/main/docs/
+copyright: OTBR Builder
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: light blue
+      toggle: {icon: material/weather-sunny, name: Switch to light mode}
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: light blue
+      toggle: {icon: material/weather-night, name: Switch to dark mode}
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+extra_css:
+  - assets/extra.css
+
+extra:
+  version:
+    provider: mike
+    default: latest
+    alias: true
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/kdpuvvadi/otbr-builder
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - Guides:
+      - Getting started: guides/getting-started.md
+      - The dashboard: guides/dashboard.md
+      - Installing firmware: guides/installing.md
+      - Updating the builder: guides/updating.md
+      - Troubleshooting: guides/troubleshooting.md
+  - Configuration:
+      - components/index.md
+      - otbr: components/otbr.md
+      - board: components/board.md
+      - esp_idf: components/esp_idf.md
+      - wifi: components/wifi.md
+      - ota: components/ota.md
+      - thread: components/thread.md
+      - Secrets: components/secrets.md
+  - Boards:
+      - boards/index.md
+      - ESP Thread Border Router v1.2: boards/esp-thread-br-v1.2.md
+      - ESP32-S3 + ESP32-H2 dev kits: boards/esp32s3-devkitc-esp32h2-devkitm.md
+      - DIY boards and chips: boards/diy.md
+  - Reference:
+      - Docker Compose: reference/compose.md
+      - Router HTTP API: reference/router-api.md
+      - Builder HTTP API: reference/builder-api.md
+  - Changelog: changelog.md
+  - Contributing: contributing.md

@@ -1,0 +1,32 @@
+# Changelog
+
+Releases are listed newest first. Full notes for each are on
+[GitHub releases](https://github.com/kdpuvvadi/otbr-builder/releases).
+
+## 2026.12.4
+
+- **Documentation site** with versioned docs, published to GitHub Pages for every release.
+- **`compose.yaml`:** the notes at the top are gone (they live in these docs now), and the
+  `./esp` volume is optional and commented out. Each volume has a short comment. If you use the
+  ESP-IDF cache across updates, uncomment `./esp:/opt/esp` or add it in `compose.override.yaml`;
+  see [Docker Compose](reference/compose.md#volumes).
+- The device side panel keeps its scroll position while the dashboard refreshes.
+- The dashboard footer stays at the bottom of the window.
+
+## 2026.12.3
+
+- Firmware versions are now `<builder release>-<ESP-IDF>`, for example `2026.12.3-v6.1.1`,
+  instead of a build timestamp. Routers on older firmware show *update available* once.
+- *Update available* also compares the latest build with the build last installed, so config
+  changes still show up.
+
+## 2026.12.2
+
+- The dashboard notifies you of new builder releases.
+- `compose.yaml` for end users, running the released image.
+- Favicon.
+
+## 2026.12.1
+
+- First release: dashboard, YAML configs with validation, board presets and custom boards,
+  wireless, USB and manual installs, live router logs, build reuse, and multi-arch images on GHCR.
