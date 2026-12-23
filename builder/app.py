@@ -21,8 +21,8 @@ from waitress import serve
 
 from . import boards as board_presets
 from . import chips as chip_db
-from . import config, idf_releases, migrate, store, wizard
-from .paths import DATA, PACKAGE, REPO
+from . import config, idf_releases, migrate, store, updates, wizard
+from .paths import DATA, PACKAGE, REPO, VERSION
 
 BUILDS = DATA / "builds"
 ACTIVE_PUSH_FILE = DATA / "active_pushes.json"
@@ -30,7 +30,6 @@ DEFAULT_OTA_PORT = 8081
 MESHCOP_SERVICE = "_meshcop._udp.local."
 MDNS_HOSTNAME = "esp-ot-br.local."
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
-VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").is_file() else "dev"
 BUILD_SH = os.environ.get("OTBR_BUILD_SH", str(PACKAGE / "build.sh"))
 POLL_INTERVAL_S = 3
 MAX_EVENTS = 50
@@ -628,6 +627,11 @@ def info():
     idf = chip_db.idf_info()
     return jsonify(version=VERSION, idf=idf, releases=idf_releases.supported(), installed=idf_releases.installed(),
                    public_url=PUBLIC_URL, now=now_iso(), building=dict(current_build) if build_lock.locked() else None)
+
+
+@app.get("/api/update")
+def update_status():
+    return jsonify(updates.status(force=request.args.get("force") == "1"))
 
 
 @app.get("/api/schema")

@@ -9,3 +9,4 @@ IDF_ROOT = Path(os.environ.get("OTBR_IDF_ROOT", "/opt/esp/idf"))
 BOARDS = PACKAGE / "boards"
 SCHEMA = PACKAGE / "schema" / "otbr.schema.json"
 IDF_FILE = REPO / "firmware" / "idf.yaml"
+VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").is_file() else "dev"
