@@ -1,0 +1,94 @@
+import json
+
+import pytest
+
+from builder import app as app_mod
+from builder import idf_releases, migrate, paths, store
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    cfg, data = tmp_path / "config", tmp_path / "data"
+    cfg.mkdir()
+    data.mkdir()
+    monkeypatch.setattr(store, "CONFIG", cfg)
+    monkeypatch.setattr(app_mod, "BUILDS", data / "builds")
+    monkeypatch.setattr(app_mod, "ACTIVE_PUSH_FILE", data / "active_pushes.json")
+    monkeypatch.setattr(migrate, "BUILDS", data / "builds")
+    monkeypatch.setattr(migrate, "OLD_CONFIG", data / "config.json")
+    monkeypatch.setattr(migrate, "OLD_ACTIVE_PUSH", data / "active_push.json")
+    monkeypatch.setattr(idf_releases, "releases", lambda: ["v6.1.1", "v5.5.4"])
+    (data / "builds").mkdir()
+    app_mod.routers.clear()
+    app_mod.active_pushes.clear()
+    return app_mod.app.test_client(), cfg, data
+
+
+def test_wizard_to_device_card(client):
+    c, cfg, _ = client
+    answers = {"name": "living", "address": "10.20.30.170", "board": "esp-thread-br-v1.2", "wifi_skip": True}
+    r = c.post("/api/wizard/questions", json={"answers": answers})
+    assert r.status_code == 200 and r.json["questions"][0]["id"] == "name"
+    r = c.post("/api/wizard/preview", json={"answers": answers})
+    assert "board: esp-thread-br-v1.2" in r.json["yaml"]
+    r = c.post("/api/wizard/finish", json={"answers": answers})
+    key = r.json["generated_key"]
+    assert r.status_code == 201 and len(key) == 64
+    cards = c.get("/api/devices").json
+    assert cards[0]["name"] == "living" and cards[0]["valid"]
+    assert cards[0]["device"]["board"]["host_rx_pin"] == 17
+    assert key not in json.dumps(cards)
+
+
+def test_config_roundtrip_and_validate(client):
+    c, _, _ = client
+    c.post("/api/devices", json={"name": "x1"})
+    text = c.get("/api/devices/x1/config").get_data(as_text=True)
+    assert "name: x1" in text
+    r = c.put("/api/devices/x1/config", data=text + "bogus: 1\n")
+    assert r.json["saved"] and any("unknown key 'bogus'" in i["message"] for i in r.json["issues"])
+    r = c.post("/api/devices/x1/validate", data="otbr:\n  name: other\nboard: esp-thread-br-v1.2\n")
+    assert not r.json["valid"]
+
+
+def test_install_rejects_invalid_config(client):
+    c, _, _ = client
+    c.post("/api/devices", json={"name": "x2"})  # its OTA key secret is missing
+    r = c.post("/api/devices/x2/install", json={"mode": "download"})
+    assert r.status_code == 400 and r.json["issues"]
+
+
+def test_secrets_masked(client):
+    c, _, _ = client
+    r = c.put("/api/secrets/x_ota_key", json={"generate": True})
+    key = r.json["generated"]
+    listed = c.get("/api/secrets").json["secrets"]
+    assert listed == [{"name": "x_ota_key", "length": 64, "set": True}] and key not in json.dumps(listed)
+    assert c.put("/api/secrets/bad name", json={"value": "v"}).status_code == 400
+
+
+def test_meta_endpoints(client):
+    c, _, _ = client
+    assert c.get("/api/boards").json[0]["id"]
+    chips = {x["id"]: x for x in c.get("/api/chips").json}
+    assert {"esp32h2", "esp32c6", "esp32c5", "esp32s31"} <= set(chips)
+    schema = c.get("/api/schema").json
+    assert "esp-thread-br-v1.2" in schema["$defs"]["boardId"]["enum"]
+
+
+def test_migration(client):
+    c, cfg, data = client
+    (data / "config.json").write_text(json.dumps({"otbr_url": "http://10.20.30.170:8081",
+                                                  "wifi": {"ssid": "home", "password": "supersecret"}}))
+    old = data / "builds" / "20261223-080645"
+    old.mkdir()
+    (old / "meta.json").write_text(json.dumps({"id": "20261223-080645", "status": "success", "version": "v"}))
+    lines = migrate.run()
+    assert len(lines) == 2
+    text = (cfg / "otbr.yaml").read_text()
+    assert "address: 10.20.30.170\n" in text and "board: esp-thread-br-v1.2" in text
+    assert store.secrets()["otbr_wifi_ssid"] == "home"
+    card = c.get("/api/devices/otbr").json
+    assert not card["valid"]  # placeholder key must be replaced
+    assert card["last_build"]["id"] == "20261223-080645"
+    assert migrate.run() == []
