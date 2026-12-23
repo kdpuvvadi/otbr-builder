@@ -68,3 +68,12 @@ jobs:
     uses: ./.github/workflows/docker.yml
     with:
       version: ${{ needs.release.outputs.version }}
+
+  docs:
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/docs.yml
+    with:
+      version: ${{ needs.release.outputs.version }}

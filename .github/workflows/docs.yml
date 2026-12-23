@@ -1,0 +1,83 @@
+name: Docs
+
+# Versioned docs on GitHub Pages (gh-pages branch, managed by mike).
+#   release: version <yyyy.mm> with alias latest (called from release.yml, or on a published release)
+#   main:    version dev, when docs change without a release
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [docs/**, mkdocs.yml, compose.yaml]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version to publish (empty publishes dev)
+        required: false
+
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r docs/requirements.txt
+      - id: target
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=${INPUT_VERSION:-${RELEASE_TAG#v}}
+          if [ -n "$version" ]; then
+            echo "docs=${version%.*}" >> "$GITHUB_OUTPUT"
+            echo "title=${version%.*} (latest)" >> "$GITHUB_OUTPUT"
+            echo "alias=latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs=dev" >> "$GITHUB_OUTPUT"
+            echo "title=dev (main)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build (strict)
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+        run: mkdocs build --strict
+      - name: Deploy with mike
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+          DOCS: ${{ steps.target.outputs.docs }}
+          TITLE: ${{ steps.target.outputs.title }}
+          ALIAS: ${{ steps.target.outputs.alias }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages:gh-pages || true
+          latest=$(mike list --json 2>/dev/null | python3 -c '
+          import json, sys
+          print(next((v["version"] for v in json.load(sys.stdin) if "latest" in v["aliases"]), ""))' || true)
+          if [ -n "$ALIAS" ]; then
+            # Only the newest release carries "(latest)" in the version menu.
+            if [ -n "$latest" ] && [ "$latest" != "$DOCS" ]; then
+              mike retitle --push "$latest" "$latest"
+            fi
+            mike deploy --push --update-aliases "$DOCS" latest --title "$TITLE"
+            mike set-default --push latest
+          else
+            mike deploy --push "$DOCS" --title "$TITLE"
+            # Before the first release, the site root goes to dev.
+            [ -n "$latest" ] || mike set-default --push dev
+          fi
