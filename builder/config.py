@@ -198,6 +198,12 @@ def _explain(err, marks, schema):
         hint = err.schema.get("description", f"must match {err.validator_value}")
         shown = "<secret>" if isinstance(err.instance, Secret) else repr(err.instance)
         return [issue("error", path, f"invalid value {shown}: {hint}", marks)]
+    if err.validator == "type":
+        names = {"object": "a mapping (indented keys)", "string": "text", "integer": "a whole number",
+                 "boolean": "true or false", "null": "nothing", "array": "a list"}
+        want = err.validator_value if isinstance(err.validator_value, list) else [err.validator_value]
+        got = "nothing" if err.instance is None else repr(err.instance)
+        return [issue("error", path, f"expected {' or '.join(names.get(w, w) for w in want)}, got {got}", marks)]
     if err.validator == "const" and path[-1:] == ("type",):
         return [issue("error", path, "board type must be 'custom' (or use a preset id string)", marks)]
     return [issue("error", path, err.message, marks)]
