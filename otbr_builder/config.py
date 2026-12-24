@@ -433,10 +433,11 @@ def validate(text, secrets=None, releases=None, raise_on_error=False):
     if not ssid:
         issues.append(issue("info", ("wifi",), "no Wi-Fi configured: the router opens its SoftAP setup portal", marks))
 
-    ota = cfg.get("ota")
-    key = (ota or {}).get("key", "")
-    if not ota:
-        issues.append(issue("error", ("ota",), "an ota block with a key is required to install over the network", marks))
+    ota = cfg.get("ota") or {}
+    key = ota.get("key", "")
+    if not key:
+        issues.append(issue("warning", ("ota",), "no ota.key: anyone on your network can install firmware on this "
+                                                 "router", marks))
     elif not isinstance(key, Secret):
         issues.append(issue("warning", ("ota", "key"), "keep the OTA key in secrets.yaml (!secret)", marks))
     if any(i["level"] == "error" for i in issues):

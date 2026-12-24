@@ -65,12 +65,11 @@
     "ota": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["key"],
       "properties": {
         "key": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{32,128}$",
-          "description": "OTA key (32-128 chars of A-Z a-z 0-9 _ -); keep it in secrets.yaml. Only its SHA-256 is compiled in."
+          "description": "OTA key (32-128 chars of A-Z a-z 0-9 _ -); keep it in secrets.yaml. Only its SHA-256 is compiled in. Omit it for an open image that anyone on the network can update until a key is set."
         },
         "mark_valid_after": {
           "$ref": "#/$defs/duration",

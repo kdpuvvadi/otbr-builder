@@ -103,7 +103,7 @@ def cmd_flash(args):
     device = found.device
     if args.ota:
         key = args.key or device.ota_key
-        if not ota.KEY_RE.match(key or ""):
+        if key and not ota.KEY_RE.match(key):
             raise CliError("the OTA key is invalid (32 to 128 letters, digits, '-' and '_')")
         try:
             target = ota.normalize_url(device.address)

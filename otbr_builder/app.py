@@ -248,7 +248,7 @@ def start_push(device, meta, key_override=None, image_base=None):
     if meta["status"] != "success":
         raise ValueError("build has no OTA image")
     key = key_override or device.ota_key
-    if not KEY_RE.match(key or ""):
+    if key and not KEY_RE.match(key):
         raise ValueError("invalid OTA key")
     target = normalize_url(device.address)
     if not target:
@@ -270,6 +270,8 @@ def start_push(device, meta, key_override=None, image_base=None):
         raise RuntimeError(message)
 
     probe = ota.probe_upload(target, key)
+    if probe == "unauthorized" and not key:
+        abort_push("the router is locked with an OTA key (HTTP 401): set ota.key in the config")
     if probe == "unauthorized":
         abort_push("router refused the OTA key (HTTP 401): it runs firmware built with a different key. "
                    "Install once with the old key, or install over USB")

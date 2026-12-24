@@ -13,8 +13,10 @@ KEY = "k" * 40
 class FakeRouter:
     """A router's OTA endpoint, with just enough behaviour for the client code."""
 
-    def __init__(self, upload=True, status=None):
+    def __init__(self, upload=True, status=None, locked=True):
         self.upload = upload  # False: older firmware without /ota/upload
+        self.locked = locked  # False: open firmware that takes requests without a key
+        self.headers_seen = []
         self.status = status or {"state": "idle", "version": "2026.12.5-v6.1.1", "partition": "ota_0"}
         self.received = b""
         self.update_url = None
@@ -33,7 +35,8 @@ class FakeRouter:
                 self.wfile.write(body)
 
             def _authorized(self):
-                return self.headers.get("Authorization") == f"Bearer {KEY}"
+                router.headers_seen.append(self.headers.get("Authorization"))
+                return not router.locked or self.headers.get("Authorization") == f"Bearer {KEY}"
 
             def do_GET(self):
                 if self.path == "/ota/status":
@@ -214,6 +217,33 @@ def test_install_reports_a_router_that_falls_back(router, tmp_path, monkeypatch)
     scripted_status(monkeypatch, [old, urllib.error.URLError("rebooting"), old])
     outcome = ota.install(router.url, KEY, image, "2026.12.6-v6.1.1", lambda _l: None, sleep=lambda _s: None)
     assert outcome.startswith("Router came back on 2026.12.5-v6.1.1")
+
+
+def test_open_router_takes_an_upload_without_a_key(tmp_path, monkeypatch):
+    router = FakeRouter(locked=False)
+    try:
+        image = tmp_path / "image.bin"
+        image.write_bytes(b"i" * 100)
+        old = {"state": "idle", "version": "a", "partition": "ota_0", "pending_verify": False, "locked": False}
+        new = {**old, "version": "b", "partition": "ota_1", "built": "today"}
+        scripted_status(monkeypatch, [old, old, urllib.error.URLError("rebooting"), new])
+        outcome = ota.install(router.url, "", image, "b", lambda _l: None, sleep=lambda _s: None)
+        assert outcome.startswith("Done") and router.received == image.read_bytes()
+        assert set(router.headers_seen) == {None}
+        assert ota.describe(old, None).endswith("(open: no OTA key)")
+    finally:
+        router.close()
+
+
+def test_locked_router_without_a_key_asks_for_one(router, tmp_path):
+    image = tmp_path / "image.bin"
+    image.write_bytes(b"i")
+    with pytest.raises(ota.OtaError) as locked:
+        ota.install(router.url, "", image, "v", lambda _l: None)
+    assert locked.value.kind == "unauthorized" and "ota.key" in str(locked.value)
+    with pytest.raises(ota.OtaError) as log:
+        ota.fetch_router_log(router.url, "")
+    assert "ota.key" in str(log.value)
 
 
 def test_install_cannot_start_when_the_router_does_not_accept_the_upload(router, tmp_path):
