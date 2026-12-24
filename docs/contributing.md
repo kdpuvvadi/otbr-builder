@@ -67,6 +67,15 @@ firmware/<version>/<board>/otbr-<board>-<version>.bin  merged image, flashed at 
 firmware/<version>/<board>/manifest.json               ESP Web Tools manifest
 ```
 
+### Testing before a release
+
+- **Docker:** every push to `main` that changes the builder publishes
+  `ghcr.io/kdpuvvadi/otbr-builder:dev` (and `:dev-<commit>`), never `:latest`. Use `:dev` as the
+  image tag in `compose.yaml` to try it. Its version reads like `2026.12.7.dev12+gabc1234`.
+- **Firmware images:** run the **Release images** workflow by hand (Actions, Run workflow, pick a
+  branch). It replaces the dev images in R2 and the index's `dev` entry. The installer shows them
+  on the `dev` docs, or on any version of the page with `?dev` in the URL.
+
 ### Firmware hosting setup
 
 Done once, for the `publish` job in `release.yml`:

@@ -67,8 +67,13 @@
       })
       .then((index) => {
         releases = (index.releases || []).filter((r) => r.boards && r.boards.length).slice(0, SHOWN_RELEASES);
+        // The dev build (latest from main, untested) only shows on the dev docs or with ?dev in the URL.
+        const wantDev = location.pathname.startsWith("/dev/") || new URLSearchParams(location.search).has("dev");
+        const dev = wantDev && index.dev && index.dev.boards && index.dev.boards.length ? index.dev : null;
+        if (dev) releases.unshift(dev);
         if (!releases.length) throw new Error("empty index");
-        version.replaceChildren(...releases.map((r, i) => option(r.version, i === 0 ? `${r.version} (latest)` : r.version)));
+        const label = (r, i) => (r === dev ? `${r.version} (development)` : i === (dev ? 1 : 0) ? `${r.version} (latest)` : r.version);
+        version.replaceChildren(...releases.map((r, i) => option(r.version, label(r, i))));
         version.disabled = false;
         version.addEventListener("change", fillBoards);
         board.addEventListener("change", update);
