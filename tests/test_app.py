@@ -164,3 +164,27 @@ def test_latest_deployed_goes_by_install_time():
     builds = [{"id": "c"}, {"id": "b", "deployed": "2026-12-23T10:00:00"}, {"id": "a", "deployed": "2026-12-23T11:00:00"}]
     assert app_mod.latest_deployed(builds)["id"] == "a"
     assert app_mod.latest_deployed([{"id": "c"}]) is None
+
+
+def test_firmware_from_another_builder_release_is_outdated(monkeypatch):
+    monkeypatch.setattr(app_mod, "VERSION", "2026.12.4")
+    assert app_mod.firmware_release("2026.12.3-v6.1.1") == "2026.12.3"
+    assert app_mod.firmware_outdated({"version": "2026.12.3-v6.1.1"})
+    assert app_mod.firmware_outdated({"version": "20261223-213057-v6.1.1"})
+    assert not app_mod.firmware_outdated({"version": "2026.12.4-v6.1.1"})
+    assert not app_mod.firmware_outdated({"version": "2026.12.4-v5.5"})
+    assert not app_mod.firmware_outdated(None)
+    monkeypatch.setattr(app_mod, "VERSION", "dev")
+    assert not app_mod.firmware_outdated({"version": "2026.12.3-v6.1.1"})
+
+
+def test_builds_are_not_reused_across_builder_releases(client, monkeypatch):
+    c, _, data = client
+    c.put("/api/secrets/x5_ota_key", json={"generate": True})
+    c.post("/api/devices", json={"name": "x5"})
+    _, device, _ = app_mod.load_device("x5")
+    monkeypatch.setattr(app_mod, "VERSION", "2026.12.3")
+    _fake_build(data, "x5", "20261201-000000", "success", app_mod.device_inputs(device)["fingerprint"])
+    assert app_mod.reusable_build(device)["id"] == "20261201-000000"
+    monkeypatch.setattr(app_mod, "VERSION", "2026.12.4")
+    assert app_mod.reusable_build(device) is None
