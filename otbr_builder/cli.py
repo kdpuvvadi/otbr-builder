@@ -173,6 +173,25 @@ def cmd_logs(args):
     return 0
 
 
+def cmd_adopt(args):
+    from . import ota
+    device = open_project(args.file).device
+    if not device.ota_key:
+        raise CliError("set ota.key in the config first (keep it in secrets.yaml: !secret <name>)")
+    try:
+        target = ota.normalize_url(device.address)
+    except ValueError as exc:
+        raise CliError(f"otbr.address: {exc}") from None
+    if not target:
+        raise CliError("set otbr.address in the config to the router's IP or hostname")
+    try:
+        echo(f"{device.name}: {ota.adopt(target, device.ota_key, args.key or '')}")
+    except ota.OtaError as exc:
+        hint = " (--key)" if exc.kind == "unauthorized" else ""
+        raise CliError(f"{exc}{hint}") from None
+    return 0
+
+
 def cmd_dashboard(args):
     paths.configure(config=args.config, data=args.data, idf_root=args.idf_root)
     paths.CONFIG.mkdir(parents=True, exist_ok=True)
@@ -233,6 +252,10 @@ def parser():
     sub.add_argument("--device", metavar="PORT", help="read this USB serial port instead of the network")
     sub.add_argument("--baud", type=int, default=115200, help="with --device: serial speed (default 115200)")
     sub.add_argument("--no-color", action="store_true", help="plain text")
+
+    sub = command("adopt", cmd_adopt, "lock a router flashed without a key (from the browser) with the config's ota.key")
+    sub.add_argument("file", type=Path, help="the router's config, with otbr.address and ota.key")
+    sub.add_argument("--key", help="the key the router uses now, to replace it with ota.key")
 
     sub = command("dashboard", cmd_dashboard, "run the web dashboard for the configs in a folder")
     sub.add_argument("config", metavar="CONFIG_DIR", type=Path,

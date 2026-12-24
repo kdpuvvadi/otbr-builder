@@ -1,0 +1,18 @@
+menu "OTBR Improv Wi-Fi setup"
+
+    config OTBR_IMPROV
+        bool "Set up Wi-Fi over Improv serial"
+        depends on OPENTHREAD_BR_SOFTAP_SETUP && OPENTHREAD_BR_AUTO_START
+        default y
+        help
+            While the router has no Wi-Fi credentials, listen for Improv serial
+            packets on the console port, next to the SoftAP setup portal. Either
+            one can set up Wi-Fi. The serial console starts once Wi-Fi is set up.
+
+    config OTBR_DEVICE_NAME
+        string "Device name reported over Improv"
+        default ""
+        help
+            Empty reports the SoftAP network name.
+
+endmenu

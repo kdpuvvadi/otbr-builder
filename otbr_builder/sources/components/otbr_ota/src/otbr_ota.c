@@ -156,13 +156,18 @@ static bool is_key_sha256(const char *value)
     return true;
 }
 
+static bool key_compiled_in(void)
+{
+    return sizeof(OTBR_OTA_TOKEN_SHA256) > 1;
+}
+
 static void load_key(void)
 {
     nvs_handle_t nvs;
     size_t len = sizeof(s_key_sha256);
 
     s_key_sha256[0] = '\0';
-    if (sizeof(OTBR_OTA_TOKEN_SHA256) > 1) {
+    if (key_compiled_in()) {
         strlcpy(s_key_sha256, OTBR_OTA_TOKEN_SHA256, sizeof(s_key_sha256));
         return;
     }
@@ -180,22 +185,71 @@ static bool ota_locked(void)
     return s_key_sha256[0] != '\0';
 }
 
-static bool token_matches(const char *token)
+static bool sha256_hex(const char *text, char out[KEY_SHA256_LEN + 1])
 {
-    const char *expected = s_key_sha256;
     static const char hex_digits[] = "0123456789abcdef";
     uint8_t hash[32];
     size_t hash_len = 0;
 
-    if (psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)token, strlen(token), hash, sizeof(hash), &hash_len) !=
+    if (psa_hash_compute(PSA_ALG_SHA_256, (const uint8_t *)text, strlen(text), hash, sizeof(hash), &hash_len) !=
             PSA_SUCCESS ||
         hash_len != sizeof(hash)) {
         return false;
     }
-    uint8_t diff = 0;
     for (size_t i = 0; i < sizeof(hash); i++) {
-        diff |= hex_digits[hash[i] >> 4] ^ (uint8_t)expected[2 * i];
-        diff |= hex_digits[hash[i] & 0xf] ^ (uint8_t)expected[2 * i + 1];
+        out[2 * i] = hex_digits[hash[i] >> 4];
+        out[2 * i + 1] = hex_digits[hash[i] & 0xf];
+    }
+    out[KEY_SHA256_LEN] = '\0';
+    return true;
+}
+
+/* Same rule as the builder's ota.key: 32-128 characters of A-Z a-z 0-9 _ - */
+static bool valid_key(const char *key)
+{
+    size_t len = strlen(key);
+
+    if (len < 32 || len > 128) {
+        return false;
+    }
+    for (const char *c = key; *c; c++) {
+        if (!isalnum((unsigned char)*c) && *c != '_' && *c != '-') {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Stores the key's hash in NVS (or erases it for an empty sha256) and makes it the key requests need. */
+static esp_err_t store_key(const char *sha256)
+{
+    nvs_handle_t nvs;
+
+    ESP_RETURN_ON_ERROR(nvs_open(KEY_NVS_NAMESPACE, NVS_READWRITE, &nvs), TAG, "Failed to open NVS");
+    esp_err_t err = sha256[0] ? nvs_set_str(nvs, KEY_NVS_NAME, sha256) : nvs_erase_key(nvs, KEY_NVS_NAME);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        err = ESP_OK;
+    }
+    if (err == ESP_OK) {
+        err = nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+    if (err == ESP_OK) {
+        strlcpy(s_key_sha256, sha256, sizeof(s_key_sha256));
+    }
+    return err;
+}
+
+static bool token_matches(const char *token)
+{
+    char actual[KEY_SHA256_LEN + 1];
+
+    if (!sha256_hex(token, actual)) {
+        return false;
+    }
+    uint8_t diff = 0;
+    for (size_t i = 0; i < KEY_SHA256_LEN; i++) {
+        diff |= (uint8_t)actual[i] ^ (uint8_t)s_key_sha256[i];
     }
     return diff == 0;
 }
@@ -573,6 +627,66 @@ static esp_err_t device_log_get_handler(httpd_req_t *req)
     return err;
 }
 
+/* POST /ota/key: the body is the new key. Open routers take it from anyone (that is how they get adopted); locked
+ * ones need the current key, so the key can be rotated. Only the key's SHA-256 is stored. */
+static esp_err_t key_post_handler(httpd_req_t *req)
+{
+    char key[129];
+    char sha256[KEY_SHA256_LEN + 1];
+    size_t received = 0;
+
+    if (key_compiled_in()) {
+        return send_error(req, "409 Conflict", "the key is compiled into this firmware");
+    }
+    if (!request_authorized(req)) {
+        return send_error(req, "401 Unauthorized", "invalid or missing bearer token");
+    }
+    if (req->content_len == 0 || req->content_len >= sizeof(key)) {
+        return send_error(req, "400 Bad Request", "body must be the new key");
+    }
+    while (received < req->content_len) {
+        int ret = httpd_req_recv(req, key + received, req->content_len - received);
+        if (ret == HTTPD_SOCK_ERR_TIMEOUT) {
+            continue;
+        }
+        if (ret <= 0) {
+            return ESP_FAIL;
+        }
+        received += ret;
+    }
+    key[received] = '\0';
+    while (received > 0 && isspace((unsigned char)key[received - 1])) {
+        key[--received] = '\0';
+    }
+    if (!valid_key(key)) {
+        return send_error(req, "400 Bad Request", "key must be 32-128 characters of A-Z a-z 0-9 _ -");
+    }
+    if (!sha256_hex(key, sha256) || store_key(sha256) != ESP_OK) {
+        return send_error(req, "500 Internal Server Error", "failed to store the key");
+    }
+    ESP_LOGI(TAG, "OTA key set; the OTA endpoint now needs it");
+    return send_status(req, "200 OK");
+}
+
+/* DELETE /ota/key: with the current key, forget it and open the router again. */
+static esp_err_t key_delete_handler(httpd_req_t *req)
+{
+    if (key_compiled_in()) {
+        return send_error(req, "409 Conflict", "the key is compiled into this firmware");
+    }
+    if (!ota_locked()) {
+        return send_status(req, "200 OK");
+    }
+    if (!request_authorized(req)) {
+        return send_error(req, "401 Unauthorized", "invalid or missing bearer token");
+    }
+    if (store_key("") != ESP_OK) {
+        return send_error(req, "500 Internal Server Error", "failed to remove the key");
+    }
+    ESP_LOGW(TAG, "OTA key removed: anyone on the network can install firmware until a key is set");
+    return send_status(req, "200 OK");
+}
+
 static void mark_valid_check(void *arg)
 {
     if (esp_timer_get_time() < MARK_VALID_MIN_UPTIME_US || !esp_br_web_is_server_started()) {
@@ -610,6 +724,8 @@ esp_err_t otbr_ota_init(void)
     const httpd_uri_t log_uri = {.uri = "/ota/log", .method = HTTP_GET, .handler = log_get_handler};
     const httpd_uri_t upload_uri = {.uri = "/ota/upload", .method = HTTP_POST, .handler = upload_post_handler};
     const httpd_uri_t device_log_uri = {.uri = "/log", .method = HTTP_GET, .handler = device_log_get_handler};
+    const httpd_uri_t key_post_uri = {.uri = "/ota/key", .method = HTTP_POST, .handler = key_post_handler};
+    const httpd_uri_t key_delete_uri = {.uri = "/ota/key", .method = HTTP_DELETE, .handler = key_delete_handler};
     const esp_timer_create_args_t restart_args = {.callback = restart_cb, .name = "otbr_ota_restart"};
 
     load_key();
@@ -625,7 +741,7 @@ esp_err_t otbr_ota_init(void)
 
     config.server_port = CONFIG_OTBR_OTA_PORT;
     config.ctrl_port = OTA_HTTPD_CTRL_PORT;
-    config.max_uri_handlers = 5;
+    config.max_uri_handlers = 7;
     config.max_open_sockets = 3;
     config.lru_purge_enable = true;
     /* Uploads are written to flash from the server task itself. */
@@ -637,6 +753,9 @@ esp_err_t otbr_ota_init(void)
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &log_uri), TAG, "Failed to register /ota/log");
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &upload_uri), TAG, "Failed to register /ota/upload");
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &device_log_uri), TAG, "Failed to register /log");
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &key_post_uri), TAG, "Failed to register POST /ota/key");
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(s_server, &key_delete_uri), TAG,
+                        "Failed to register DELETE /ota/key");
     ESP_LOGI(TAG, "OTA endpoint listening on port %d", CONFIG_OTBR_OTA_PORT);
     return ESP_OK;
 }

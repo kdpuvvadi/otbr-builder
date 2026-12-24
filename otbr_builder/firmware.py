@@ -389,7 +389,9 @@ def build_host(idf, inputs, out, rebuild_clean, sources, data, rcp_dir, patched)
     (work / "secrets").mkdir(parents=True, exist_ok=True)
     os.chmod(work / "secrets", 0o700)
     sync_tree(patched, work / "esp-thread-br", keep=KEEP)
-    sync_tree(sources / "components" / "otbr_ota", work / "components" / "otbr_ota")
+    for component in sorted((sources / "components").iterdir()):
+        if component.is_dir():
+            sync_tree(component, work / "components" / component.name)
     # Kept between builds (the same key is in secrets.yaml): recreating it would force a CMake reconfigure.
     put(work / "secrets" / "ota_token", (out / "ota_token").read_bytes(), 0o600)
     if rebuild_clean:

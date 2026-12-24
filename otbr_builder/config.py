@@ -245,6 +245,7 @@ class Device:
     ota_port: int
     auto_start: bool
     warnings: list = field(default_factory=list)
+    improv: bool = True
 
     def summary(self):
         d = asdict(self)
@@ -430,8 +431,12 @@ def validate(text, secrets=None, releases=None, raise_on_error=False):
                                                             "open network)", marks))
     if password and not isinstance(password, Secret):
         issues.append(issue("warning", ("wifi", "password"), "keep the Wi-Fi password in secrets.yaml (!secret)", marks))
+    if password and not ssid:
+        issues.append(issue("error", ("wifi", "password"), "a Wi-Fi password needs wifi.ssid", marks))
+    improv = bool(wifi.get("improv", True))
     if not ssid:
-        issues.append(issue("info", ("wifi",), "no Wi-Fi configured: the router opens its SoftAP setup portal", marks))
+        setup = "its SoftAP setup portal and Improv serial" if improv else "its SoftAP setup portal"
+        issues.append(issue("info", ("wifi",), f"no Wi-Fi configured: the router opens {setup}", marks))
 
     ota = cfg.get("ota") or {}
     key = ota.get("key", "")
@@ -452,6 +457,7 @@ def validate(text, secrets=None, releases=None, raise_on_error=False):
         mark_valid_after_s=parse_duration(ota.get("mark_valid_after", "60s")), ota_port=ota.get("port", 8081),
         auto_start=bool(cfg["thread"].get("auto_start", True)),
         warnings=[i for i in issues if i["level"] != "error"],
+        improv=improv,
     )
     return device, issues
 
@@ -493,7 +499,8 @@ def host_sdkconfig(device):
                   sdkconfig_line("CONFIG_EXAMPLE_WIFI_SSID", device.wifi_ssid),
                   sdkconfig_line("CONFIG_EXAMPLE_WIFI_PASSWORD", device.wifi_password)]
     else:
-        lines += ["CONFIG_OPENTHREAD_BR_SOFTAP_SETUP=y"]
+        lines += ["CONFIG_OPENTHREAD_BR_SOFTAP_SETUP=y", sdkconfig_line("CONFIG_OTBR_IMPROV", device.improv),
+                  sdkconfig_line("CONFIG_OTBR_DEVICE_NAME", device.name)]
     if device.sdkconfig:
         lines.append("# esp_idf.sdkconfig")
         lines += [sdkconfig_line(k, v) for k, v in device.sdkconfig.items()]

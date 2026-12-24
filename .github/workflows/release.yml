@@ -94,6 +94,112 @@ jobs:
         with:
           skip-existing: true
 
+  firmware-boards:
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      boards: ${{ steps.list.outputs.boards }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - id: list
+        run: echo "boards=$(python -m otbr_builder.release --list)" >> "$GITHUB_OUTPUT"
+
+  # One generic image per board preset (no Wi-Fi, no OTA key) for the browser installer, attached to the release.
+  firmware:
+    needs: [release, firmware-boards]
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(needs.firmware-boards.outputs.boards) }}
+    env:
+      OTBR_HOME: /home/runner/otbr
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      # ESP-IDF and its tools only: the work folders differ per board.
+      - uses: actions/cache@v5
+        with:
+          path: |
+            /home/runner/otbr/idf
+            /home/runner/otbr/tools
+          key: esp-idf-${{ runner.os }}-${{ hashFiles('otbr_builder/sources/idf.yaml') }}
+      - name: Build
+        env:
+          BOARD: ${{ matrix.board }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: python -m otbr_builder.release --board "$BOARD" --out dist/firmware --version "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ strategy.job-index }}
+          path: dist/firmware/
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh release upload "v$VERSION" dist/firmware/*/*.bin --clobber
+
+  # Copies the images to R2 for the browser installer and lists the release in firmware/index.json.
+  # Environment `firmware`: secrets R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY; variables R2_ACCOUNT_ID, R2_BUCKET,
+  # FIRMWARE_BASE_URL. See docs/contributing.md.
+  publish:
+    needs: [release, firmware]
+    runs-on: ubuntu-latest
+    environment:
+      name: firmware
+      url: ${{ vars.FIRMWARE_BASE_URL }}/firmware/index.json
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      # R2 rejects the checksums newer AWS CLIs send by default.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+      R2_ENDPOINT: https://${{ vars.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      BUCKET: ${{ vars.R2_BUCKET }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-*
+          path: dist/firmware
+          merge-multiple: true
+      - name: Upload the images
+        run: |
+          for dir in dist/firmware/*/; do
+            board=$(basename "$dir")
+            dest="s3://$BUCKET/firmware/$VERSION/$board"
+            aws s3 cp "$dir"*.bin "$dest/" --endpoint-url "$R2_ENDPOINT" \
+              --content-type application/octet-stream --cache-control "public, max-age=31536000, immutable"
+            aws s3 cp "${dir}manifest.json" "$dest/manifest.json" --endpoint-url "$R2_ENDPOINT" \
+              --content-type application/json --cache-control "public, max-age=300"
+          done
+      - name: Update the index
+        run: |
+          index="s3://$BUCKET/firmware/index.json"
+          if aws s3 ls "$index" --endpoint-url "$R2_ENDPOINT" >/dev/null; then
+            aws s3 cp "$index" index.json --endpoint-url "$R2_ENDPOINT"
+          fi
+          python -m otbr_builder.release --out dist/firmware --index index.json --version "$VERSION"
+          aws s3 cp index.json "$index" --endpoint-url "$R2_ENDPOINT" \
+            --content-type application/json --cache-control no-cache
+
   # Releases made with GITHUB_TOKEN do not fire `release` events, so call the image build directly.
   docker:
     needs: release

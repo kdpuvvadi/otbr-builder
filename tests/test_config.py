@@ -82,7 +82,16 @@ def test_good_diy_defaults():
     lines = config.host_sdkconfig(device)
     assert "CONFIG_ESP_BR_C6_TARGET=y" in lines and "CONFIG_OTBR_RCP_TARGET_ESP32C6=y" in lines
     assert "CONFIG_OPENTHREAD_BR_SOFTAP_SETUP=y" in lines
-    assert any(i["level"] == "info" and i["path"] == "wifi" for i in issues)
+    assert "CONFIG_OTBR_IMPROV=y" in lines and 'CONFIG_OTBR_DEVICE_NAME="diy"' in lines
+    assert any(i["level"] == "info" and i["path"] == "wifi" and "Improv" in i["message"] for i in issues)
+
+
+def test_improv_can_be_turned_off_and_needs_no_ssid():
+    device, issues = check("otbr: {name: x}\nboard: esp-thread-br-v1.2\nwifi: {improv: false}\n")
+    assert not errors(issues), issues
+    assert "# CONFIG_OTBR_IMPROV is not set" in config.host_sdkconfig(device)
+    _, issues = check("otbr: {name: x}\nboard: esp-thread-br-v1.2\nwifi: {password: supersecret}\n")
+    assert any(i["path"] == "wifi.password" and "wifi.ssid" in i["message"] for i in errors(issues))
 
 
 def test_no_ota_key_builds_an_open_image_with_a_warning():

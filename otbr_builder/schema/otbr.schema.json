@@ -55,11 +55,15 @@
     "wifi": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["ssid"],
-      "description": "Omit to boot into the SoftAP setup portal (ESP-ThreadBR-XXXX at http://192.168.4.1).",
+      "description": "Omit ssid to boot into Wi-Fi setup: the SoftAP portal (ESP-ThreadBR-XXXX at http://192.168.4.1) and Improv serial.",
       "properties": {
         "ssid": {"type": "string", "minLength": 1, "maxLength": 32},
-        "password": {"type": "string", "maxLength": 63}
+        "password": {"type": "string", "maxLength": 63},
+        "improv": {
+          "type": "boolean",
+          "default": true,
+          "description": "Without ssid, also accept Wi-Fi over Improv serial on the USB port. No effect with ssid."
+        }
       }
     },
     "ota": {

@@ -30,6 +30,8 @@ ota:
 
 [**Getting started** Run the builder with Docker Compose or pip and flash your first router.](guides/getting-started.md)
 
+[**Install from the browser** Flash a ready-made image over USB, no builder needed.](install.md)
+
 [**Command line** `esp-otbr-builder` builds and installs from a YAML file, on Linux, macOS and Windows.](guides/command-line.md)
 
 [**Configuration** Every option in a device YAML file.](components/index.md)

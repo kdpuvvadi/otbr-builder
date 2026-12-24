@@ -13,7 +13,7 @@ board: esp-thread-br-v1.2    # required: a preset id, or a custom board
 esp_idf:         # optional: ESP-IDF version and sdkconfig overrides
   version: recommended
 
-wifi:            # optional: omit to start the setup access point
+wifi:            # optional: omit to set up Wi-Fi from the access point or Improv
   ssid: !secret wifi_ssid
   password: !secret wifi_password
 

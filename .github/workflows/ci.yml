@@ -100,7 +100,8 @@ jobs:
         run: |
           python - <<'EOF'
           from otbr_builder import paths
-          for name in ("esp-thread-br.ref", "esp-thread-br.patch", "idf.yaml", "components/otbr_ota/CMakeLists.txt"):
+          for name in ("esp-thread-br.ref", "esp-thread-br.patch", "idf.yaml", "components/otbr_ota/CMakeLists.txt",
+                       "components/otbr_improv/CMakeLists.txt"):
               assert (paths.SOURCES / name).is_file(), name
           assert (paths.PACKAGE / "static" / "app.js").is_file()
           EOF

@@ -1158,10 +1158,32 @@ async function openDiscover() {
     const r = await api("GET", "/api/discover");
     const known = new Set(state.devices.map((d) => (d.address || "").replace(/^https?:\/\//, "").split(":")[0]));
     const rows = r.candidates.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="file">${esc(c.ip)}</td>
-      <td>${c.ota ? `<span class="tag ok">OTA ${esc(c.version || "")}</span>` : `<span class="tag">no OTA endpoint</span>`}</td>
-      <td>${known.has(c.ip) ? `<span class="tag info">configured</span>` : ""}</td></tr>`).join("");
+      <td>${c.ota ? `<span class="tag ok">OTA ${esc(c.version || "")}</span>` : `<span class="tag">no OTA endpoint</span>`}
+        ${c.ota && c.locked === false ? `<span class="tag warn" title="Anyone on the network can install firmware">open</span>` : ""}</td>
+      <td>${known.has(c.ip) ? `<span class="tag info">configured</span>` : ""}
+        ${c.ota && c.locked === false ? `<button class="btn sm" onclick="adoptRouter('${esc(c.ip)}','${esc(c.name)}')">Adopt</button>` : ""}</td></tr>`).join("");
     $("#modal-body").innerHTML = rows ? `<table><thead><tr><th>Name</th><th>Address</th><th>Firmware</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
       : `<p class="muted">No Thread border routers found on this network.</p>`;
+  } catch (e) {
+    $("#modal-body").innerHTML = `<div class="warnbox">${esc(e.message)}</div>`;
+  }
+}
+
+// Lock an open router (flashed from the browser) with an OTA key: reuse the config that points at it, or create one.
+async function adoptRouter(ip, mdnsName) {
+  let name = (state.devices.find((d) => (d.address || "").replace(/^https?:\/\//, "").split(":")[0] === ip) || {}).name;
+  try {
+    if (!name) {
+      const suggested = mdnsName.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "otbr";
+      name = prompt(`Name for the router at ${ip} (lowercase letters, digits and -)`, suggested);
+      if (!name) return;
+      const secret = `${name.replace(/-/g, "_")}_ota_key`;
+      await api("PUT", `/api/secrets/${secret}`, { generate: true });
+      await api("POST", "/api/devices", { name, yaml:
+        `otbr:\n  name: ${name}\n  address: ${ip}\nboard: esp-thread-br-v1.2\nota:\n  key: !secret ${secret}\n` });
+    }
+    const r = await api("POST", `/api/devices/${name}/adopt`);
+    $("#modal-body").innerHTML = `<div class="result ok" style="border-radius:8px"><span>${esc(name)}: ${esc(r.message)}. Check <code>board</code> in its config before the first install.</span></div>`;
   } catch (e) {
     $("#modal-body").innerHTML = `<div class="warnbox">${esc(e.message)}</div>`;
   }

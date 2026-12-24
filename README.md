@@ -5,6 +5,9 @@ ESPHome-style dashboard and command line for building and installing OpenThread 
 
 **Documentation: <https://otbr.puvvadi.net/>**
 
+Just want firmware on a supported board? [Install it from the browser](https://otbr.puvvadi.net/latest/install/)
+over USB, then set up Wi-Fi with Improv.
+
 ## Run
 
 `compose.yaml`:

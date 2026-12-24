@@ -1,20 +1,111 @@
+diff --git a/components/esp_ot_br_server/include/esp_br_wifi_config.h b/components/esp_ot_br_server/include/esp_br_wifi_config.h
+index 624852c..fb66bae 100644
+--- a/components/esp_ot_br_server/include/esp_br_wifi_config.h
++++ b/components/esp_ot_br_server/include/esp_br_wifi_config.h
+@@ -14,6 +14,7 @@ extern "C" {
+ 
+ #include "esp_err.h"
+ #include <stdbool.h>
++#include <stdint.h>
+ 
+ /**
+  * @brief Start WiFi configuration mode (SoftAP + Web server)
+@@ -83,6 +84,28 @@ bool esp_br_wifi_config_is_active(void);
+  */
+ esp_err_t esp_br_wifi_config_get_softap_info(char *ssid, size_t ssid_len, char *ip_addr, size_t ip_addr_len);
+ 
++/**
++ * @brief Hand in WiFi credentials from another source than the web interface (Improv serial)
++ *
++ * @return
++ *      - ESP_OK: Credentials stored; esp_br_wifi_config_get_configured_wifi() returns them
++ *      - ESP_ERR_INVALID_STATE: WiFi config mode is not active
++ *      - ESP_ERR_INVALID_ARG: Empty or too long SSID, or too long password
++ */
++esp_err_t esp_br_wifi_config_submit(const char *ssid, const char *password);
++
++typedef void (*esp_br_wifi_config_scan_cb_t)(const char *ssid, int8_t rssi, bool secured, void *ctx);
++
++/**
++ * @brief Scan for WiFi networks and call cb once per network found
++ *
++ * @return
++ *      - ESP_OK: Scan finished
++ *      - ESP_ERR_INVALID_STATE: WiFi config mode is not active
++ *      - ESP_ERR_TIMEOUT: The scan took longer than 10 seconds
++ */
++esp_err_t esp_br_wifi_config_scan(esp_br_wifi_config_scan_cb_t cb, void *ctx);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/components/esp_ot_br_server/src/esp_br_wifi_config.c b/components/esp_ot_br_server/src/esp_br_wifi_config.c
+index 2ee4c0a..75eed49 100644
+--- a/components/esp_ot_br_server/src/esp_br_wifi_config.c
++++ b/components/esp_ot_br_server/src/esp_br_wifi_config.c
+@@ -704,3 +704,43 @@ esp_err_t esp_br_wifi_config_get_softap_info(char *ssid, size_t ssid_len, char *
+ 
+     return ESP_OK;
+ }
++
++esp_err_t esp_br_wifi_config_submit(const char *ssid, const char *password)
++{
++    ESP_RETURN_ON_FALSE(s_wifi_config_mode && s_wifi_event_group, ESP_ERR_INVALID_STATE, WIFI_CONFIG_TAG,
++                        "WiFi config mode is not active");
++    ESP_RETURN_ON_FALSE(ssid && ssid[0] && strlen(ssid) < sizeof(s_configured_ssid), ESP_ERR_INVALID_ARG,
++                        WIFI_CONFIG_TAG, "Invalid SSID");
++    ESP_RETURN_ON_FALSE(!password || strlen(password) < sizeof(s_configured_password), ESP_ERR_INVALID_ARG,
++                        WIFI_CONFIG_TAG, "Invalid password");
++
++    strlcpy(s_configured_ssid, ssid, sizeof(s_configured_ssid));
++    strlcpy(s_configured_password, password ? password : "", sizeof(s_configured_password));
++    xEventGroupSetBits(s_wifi_event_group, WIFI_CONFIGURED_BIT);
++    ESP_LOGI(WIFI_CONFIG_TAG, "WiFi configuration received: SSID=%s", s_configured_ssid);
++    return ESP_OK;
++}
++
++esp_err_t esp_br_wifi_config_scan(esp_br_wifi_config_scan_cb_t cb, void *ctx)
++{
++    ESP_RETURN_ON_FALSE(s_wifi_config_mode && s_wifi_event_group, ESP_ERR_INVALID_STATE, WIFI_CONFIG_TAG,
++                        "WiFi config mode is not active");
++    ESP_RETURN_ON_FALSE(cb, ESP_ERR_INVALID_ARG, WIFI_CONFIG_TAG, "No callback");
++
++    xEventGroupClearBits(s_wifi_event_group, WIFI_SCAN_DONE_BIT);
++    wifi_scan_config_t scan_config = {.ssid = NULL,
++                                      .bssid = NULL,
++                                      .channel = 0,
++                                      .show_hidden = false,
++                                      .scan_type = WIFI_SCAN_TYPE_ACTIVE,
++                                      .scan_time = {.active = {.min = 100, .max = 300}}};
++    ESP_RETURN_ON_ERROR(esp_wifi_scan_start(&scan_config, false), WIFI_CONFIG_TAG, "Failed to start scan");
++    EventBits_t bits =
++        xEventGroupWaitBits(s_wifi_event_group, WIFI_SCAN_DONE_BIT, pdTRUE, pdFALSE, pdMS_TO_TICKS(10000));
++    ESP_RETURN_ON_FALSE(bits & WIFI_SCAN_DONE_BIT, ESP_ERR_TIMEOUT, WIFI_CONFIG_TAG, "Scan timeout after 10 seconds");
++
++    for (int i = 0; i < s_ap_count && s_ap_records; i++) {
++        cb((const char *)s_ap_records[i].ssid, s_ap_records[i].rssi, s_ap_records[i].authmode != WIFI_AUTH_OPEN, ctx);
++    }
++    return ESP_OK;
++}
 diff --git a/examples/basic_thread_border_router/main/esp_ot_br.c b/examples/basic_thread_border_router/main/esp_ot_br.c
-index 9b14c62..cb5bec1 100644
+index 9b14c62..06b159c 100644
 --- a/examples/basic_thread_border_router/main/esp_ot_br.c
 +++ b/examples/basic_thread_border_router/main/esp_ot_br.c
-@@ -29,6 +29,7 @@
+@@ -29,6 +29,8 @@
  
  #include "border_router_launch.h"
  #include "esp_br_web.h"
++#include "otbr_improv.h"
 +#include "otbr_ota.h"
  
  #define TAG "esp_ot_br"
  
-@@ -103,6 +104,7 @@ void app_main(void)
+@@ -103,6 +105,8 @@ void app_main(void)
  #if CONFIG_OPENTHREAD_BR_START_WEB
      esp_br_web_start("/spiffs");
  #endif
 +    ESP_ERROR_CHECK(otbr_ota_init());
++    ESP_ERROR_CHECK(otbr_improv_init());
  
      launch_openthread_border_router(&openthread_config, &rcp_update_config);
  }
@@ -45,13 +136,15 @@ index 1ea0992..0473586 100644
  #elif defined(CONFIG_ESP_BR_C6_TARGET)
  #define ESP_BR_RCP_TARGET_ID ESP32C6_CHIP
 diff --git a/examples/basic_thread_border_router/main/idf_component.yml b/examples/basic_thread_border_router/main/idf_component.yml
-index d4124c4..6df36d0 100644
+index d4124c4..c30d846 100644
 --- a/examples/basic_thread_border_router/main/idf_component.yml
 +++ b/examples/basic_thread_border_router/main/idf_component.yml
-@@ -9,6 +9,8 @@ dependencies:
+@@ -9,6 +9,10 @@ dependencies:
      path: ../../../components/esp_br_http_ota
    esp_ot_br_server:
      path: ../../../components/esp_ot_br_server
++  otbr_improv:
++    path: ../../../../components/otbr_improv
 +  otbr_ota:
 +    path: ../../../../components/otbr_ota
    thread_border_router:
@@ -95,3 +188,29 @@ index 7517aff..ff3f039 100644
 +CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 +# Room for the extra OTA server alongside the web server, REST and mDNS
 +CONFIG_LWIP_MAX_SOCKETS=16
+diff --git a/examples/common/thread_border_router/src/border_router_launch.c b/examples/common/thread_border_router/src/border_router_launch.c
+index 002dc64..e5ee022 100644
+--- a/examples/common/thread_border_router/src/border_router_launch.c
++++ b/examples/common/thread_border_router/src/border_router_launch.c
+@@ -183,11 +183,20 @@ static void ot_br_init(void *ctx)
+ }
+ #endif // CONFIG_OPENTHREAD_BR_AUTO_START
+ 
++#if CONFIG_OPENTHREAD_CLI
++__attribute__((weak)) bool esp_br_console_takeover(void (*start_console)(void))
++{
++    return false;
++}
++#endif
++
+ void launch_openthread_border_router(const esp_openthread_config_t *config,
+                                      const esp_rcp_update_config_t *update_config)
+ {
+ #if CONFIG_OPENTHREAD_CLI
+-    ot_console_start();
++    if (!esp_br_console_takeover(ot_console_start)) {
++        ot_console_start();
++    }
+ #endif
+ 
+ #if CONFIG_ESP_COEX_EXTERNAL_COEXIST_ENABLE

@@ -57,6 +57,12 @@ here, and **Generate OTA key** creates a random key. See [Secrets](../components
 address, whether it has the OTA endpoint (and which firmware version it runs), and whether a
 device config already uses that address.
 
+Routers flashed without an OTA key, for example from the browser installer, are marked **open**:
+anyone on the network can install firmware on them. **Adopt** locks one. It uses the config that
+points at that address, or asks for a name and creates a config with a generated key in
+`secrets.yaml`. The new config assumes the ESP Thread Border Router board; change `board` before
+the first install if yours differs.
+
 ## Builder updates
 
 When a newer builder release is published, a banner appears above the device list and the menu
