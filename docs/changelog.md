@@ -29,4 +29,4 @@ Releases are listed newest first. Full notes for each are on
 ## 2026.12.1
 
 - First release: dashboard, YAML configs with validation, board presets and custom boards,
-  wireless, USB and manual installs, live router logs, build reuse, and multi-arch images on GHCR.
+  network, USB and manual installs, live router logs, build reuse, and multi-arch images on GHCR.

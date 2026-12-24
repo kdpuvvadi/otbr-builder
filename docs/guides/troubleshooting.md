@@ -8,7 +8,7 @@
   (`curl http://<router>:8081/ota/status`).
 - A router on firmware without the OTA endpoint never shows Online. Install over USB once.
 
-## The wireless install fails with 401
+## Installing over the network fails with 401
 
 The router runs firmware built with a different OTA key. Use **Router runs firmware with a
 different OTA key?** in the install dialog with the old key, or install over USB. See

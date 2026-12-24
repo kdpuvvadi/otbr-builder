@@ -153,9 +153,9 @@ with board and chip enums filled in. The editor uses it for autocomplete (Ctrl-S
 
 Choose a mode in **Install**:
 
-- **Wirelessly.** The builder builds the image and streams it to `POST /ota/upload` on the router,
+- **Over the network.** The builder builds the image and streams it to `POST /ota/upload` on the router,
   authenticated with the device's OTA key. It then polls `/ota/status` until the router is back on
-  the new version and has marked it valid. If it rolls back instead, the push log reports that.
+  the new version and has marked it valid. If it rolls back instead, the install log reports that.
   Older router firmware without `/ota/upload` downloads the image from `PUBLIC_URL` instead.
 - **USB.** Flashes the full image from the browser with ESP Web Tools. This needs Chrome or Edge,
   served over HTTPS or localhost.

@@ -2,7 +2,7 @@
 
 Click **Install** on a device and choose how to get the firmware onto the router.
 
-## Wirelessly
+## Over the network
 
 The builder compiles the firmware, then streams it to the router's `POST /ota/upload`,
 authenticated with the device's OTA key. It follows the router through download, reboot and
@@ -52,7 +52,7 @@ The router reports it at `GET /ota/status`. A device shows *update available* wh
   you [update the builder](updating.md)), or
 - the latest build differs from the build last installed on the router (after a config change).
 
-Click **Update** on the card or in the side panel to build and install over Wi-Fi in one step.
+Click **Update** on the card or in the side panel to build and install over the network in one step.
 Builds are only reused within the same builder release, so after a builder update **Update**
 always compiles fresh firmware.
 

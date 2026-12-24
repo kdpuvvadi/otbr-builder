@@ -8,7 +8,7 @@ ESPHome builds firmware for sensors.
 Each border router is a short YAML file. Pick a supported board and the pins are filled in for
 you, or describe your own wiring between the Wi-Fi host chip and the Thread radio
 co-processor (RCP). The builder checks the config, compiles the firmware with ESP-IDF, and
-installs it over Wi-Fi, over USB from the browser, or as a download.
+installs it over the network, over USB from the browser, or as a download.
 
 ```yaml title="config/living-room.yaml"
 otbr:
@@ -33,7 +33,7 @@ ota:
 
 [**Boards** Supported boards, chips and DIY wiring.](boards/index.md)
 
-[**Installing firmware** Wireless, USB and manual installs, and OTA keys.](guides/installing.md)
+[**Installing firmware** Network, USB and manual installs, and OTA keys.](guides/installing.md)
 
 </div>
 
@@ -45,7 +45,7 @@ ota:
   flash pins, and ESP-IDF versions too old for your chips, before anything compiles.
 - **Fast rebuilds.** Builds are incremental and use ccache. An unchanged config reuses its last
   build, and a router that already runs it is left alone.
-- **Safe wireless updates.** The router keeps a new image only after it has run healthy for a
+- **Safe OTA updates.** The router keeps a new image only after it has run healthy for a
   while; otherwise the bootloader rolls back. Updates are authenticated with a per-device key.
 - **Releases with update notices.** The dashboard tells you when a newer builder release is out.
 
