@@ -1,6 +1,6 @@
 # OTBR Builder
 
-ESPHome-style dashboard for building and installing OpenThread Border Router firmware
+ESPHome-style dashboard and command line for building and installing OpenThread Border Router firmware
 ([esp-thread-br](https://github.com/espressif/esp-thread-br)) on ESP32 boards, configured in YAML.
 
 **Documentation: <https://otbr.puvvadi.net/>**
@@ -30,6 +30,13 @@ docker compose up -d
 
 The dashboard is at `http://<this-host-ip>:8090`.
 
+Or with pip, on Linux, macOS or Windows:
+
+```sh
+pip install esp-otbr-builder
+esp-otbr-builder dashboard ./config
+```
+
 ## Configure
 
 Each border router is a YAML file in `config/`, for example `config/living-room.yaml`:
@@ -49,5 +56,12 @@ ota:
   key: !secret living_room_ota_key
 ```
 
-Create one with **+ New device** in the dashboard. See the
-[documentation](https://otbr.puvvadi.net/) for every option, boards, installing and updating.
+Create one with **+ New device** in the dashboard, or from a terminal:
+
+```sh
+esp-otbr-builder wizard living-room.yaml
+esp-otbr-builder flash living-room.yaml          # USB, first install
+esp-otbr-builder flash living-room.yaml --ota    # later updates, over the network
+```
+
+See the [documentation](https://otbr.puvvadi.net/) for every option, boards, installing and updating.
