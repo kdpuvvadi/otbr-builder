@@ -3,7 +3,7 @@
 Releases are listed newest first. Full notes for each are on
 [GitHub releases](https://github.com/kdpuvvadi/otbr-builder/releases).
 
-## Next release
+## 2026.12.7
 
 - **`esp-otbr-builder` on PyPI:** `pip install esp-otbr-builder` for Linux, macOS and Windows,
   with `wizard`, `validate`, `build`, `flash` (USB or `--ota`), `logs` and `dashboard` commands that
