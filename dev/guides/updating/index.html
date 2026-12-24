@@ -722,6 +722,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#from-the-single-router-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the single-router builder
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1488,6 +1499,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#from-the-single-router-builder" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        From the single-router builder
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1562,6 +1584,10 @@ available</em>, and <strong>Update</strong> rebuilds its firmware with the new r
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">OTBR_VERSION</span><span class="o">=</span><span class="m">2026</span>.12.4
 </code></pre></div>
 <p>Remove the line to follow <code>latest</code> again.</p>
+<h2 id="from-the-single-router-builder">From the single-router builder<a class="headerlink" href="#from-the-single-router-builder" title="Permanent link">&para;</a></h2>
+<p>Builders from before multi-device support kept one router's settings in <code>data/config.json</code>. On
+first start the builder imports them as <code>config/otbr.yaml</code> and moves the old builds under it. Set
+<code>otbr_ota_key</code> in <strong>Secrets</strong> to the key the router currently runs with.</p>
 
 
 
