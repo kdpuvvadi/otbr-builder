@@ -16,10 +16,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            home: /tmp/otbr
+          - os: macos-latest
+            home: /tmp/otbr
+          - os: windows-latest
+            home: C:\otbr
     env:
       # ESP-IDF's build paths come close to the Windows path length limit; keep the cache folder short.
-      OTBR_HOME: ${{ runner.os == 'Windows' && 'C:\otbr' || format('{0}/otbr', runner.temp) }}
+      OTBR_HOME: ${{ matrix.home }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
