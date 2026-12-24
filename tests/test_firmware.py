@@ -191,7 +191,6 @@ def test_idf_chips_are_installed_once(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(firmware.Idf, "idf_tools", lambda self, *a, **k: calls.append(a) or "")
     monkeypatch.setattr(firmware.Idf, "activate", lambda self: None)
-    monkeypatch.setattr(firmware.Idf, "python_env_ok", lambda self: True)
     idf = firmware.Idf(tmp_path / "idf", "v6.1.1", ["esp32s3", "esp32h2", "esp32s3"], tmp_path / "tools")
     write(idf.path / ".otbr-installed")
     idf.install()
@@ -200,19 +199,6 @@ def test_idf_chips_are_installed_once(tmp_path, monkeypatch):
     calls.clear()
     idf.install()
     assert calls == [("install", "cmake", "ninja")]
-
-
-def test_idf_repairs_a_python_env_that_drifted(tmp_path, monkeypatch):
-    """A kept environment with packages outside IDF's constraints is reinstalled, from scratch if needed."""
-    calls, checks = [], iter([False, False, True])
-    monkeypatch.setattr(firmware.Idf, "idf_tools", lambda self, *a, **k: calls.append(a) or "")
-    monkeypatch.setattr(firmware.Idf, "activate", lambda self: None)
-    monkeypatch.setattr(firmware.Idf, "python_env_ok", lambda self: next(checks))
-    idf = firmware.Idf(tmp_path / "idf", "v6.1.1", ["esp32s3"], tmp_path / "tools")
-    write(idf.path / ".otbr-installed")
-    write(idf.path / ".otbr-targets", "esp32s3\n")
-    idf.install()
-    assert calls == [("install", "cmake", "ninja"), ("install-python-env",), ("install-python-env", "--reinstall")]
 
 
 def test_run_streams_output_without_download_progress(capsys):
