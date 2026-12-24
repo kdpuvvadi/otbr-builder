@@ -7,13 +7,21 @@ import time
 import urllib.request
 
 from . import chips as chip_db
-from .paths import DATA, IDF_ROOT
+from . import paths
 
-CACHE = DATA / "idf_releases.json"
+CACHE = paths.DATA / "idf_releases.json"
+IDF_ROOT = paths.IDF_ROOT
 TTL_S = 6 * 3600
 API = "https://api.github.com/repos/espressif/esp-idf/releases?per_page=100"
 TAG_RE = re.compile(r"^v\d+\.\d+(\.\d+)?$")
 _lock = threading.Lock()
+
+
+@paths.on_configure
+def _paths_changed():
+    global CACHE, IDF_ROOT
+    CACHE = paths.DATA / "idf_releases.json"
+    IDF_ROOT = paths.IDF_ROOT
 
 
 def installed():

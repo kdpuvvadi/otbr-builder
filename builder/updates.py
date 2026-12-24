@@ -7,14 +7,21 @@ import threading
 import time
 import urllib.request
 
-from .paths import DATA, VERSION
+from . import paths
+from .paths import VERSION
 
 REPO = os.environ.get("OTBR_UPDATE_REPO", "kdpuvvadi/otbr-builder")
 ENABLED = os.environ.get("OTBR_UPDATE_CHECK", "1").lower() not in ("0", "false", "no", "off")
-CACHE = DATA / "builder_release.json"
+CACHE = paths.DATA / "builder_release.json"
 TTL_S = 6 * 3600
 VERSION_RE = re.compile(r"^v?(\d{4})\.(\d{2})\.(\d+)$")
 _lock = threading.Lock()
+
+
+@paths.on_configure
+def _paths_changed():
+    global CACHE
+    CACHE = paths.DATA / "builder_release.json"
 
 
 def parse(version):

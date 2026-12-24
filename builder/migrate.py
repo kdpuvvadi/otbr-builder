@@ -7,14 +7,22 @@ import shutil
 from urllib.parse import urlparse
 
 from . import store
-from .paths import DATA
+from . import paths
 
-OLD_CONFIG = DATA / "config.json"
-OLD_ACTIVE_PUSH = DATA / "active_push.json"
-BUILDS = DATA / "builds"
+OLD_CONFIG = paths.DATA / "config.json"
+OLD_ACTIVE_PUSH = paths.DATA / "active_push.json"
+BUILDS = paths.DATA / "builds"
 DEVICE = "otbr"
 BUILD_ID_RE = re.compile(r"^\d{8}-\d{6}$")
 KEY_PLACEHOLDER = "paste the OTA key the router runs with here"
+
+
+@paths.on_configure
+def _paths_changed():
+    global OLD_CONFIG, OLD_ACTIVE_PUSH, BUILDS
+    OLD_CONFIG = paths.DATA / "config.json"
+    OLD_ACTIVE_PUSH = paths.DATA / "active_push.json"
+    BUILDS = paths.DATA / "builds"
 
 
 def run():
