@@ -20,7 +20,7 @@
         <link rel="prev" href="../..">
       
       
-        <link rel="next" href="../dashboard/">
+        <link rel="next" href="../command-line/">
       
       
         
@@ -229,6 +229,8 @@
   
     
       
+      
+        
       
         
       
@@ -485,6 +487,8 @@
       
         
       
+        
+      
     
     
     
@@ -667,6 +671,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command line
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1561,16 +1592,20 @@
 
 
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>This guide runs the builder with Docker Compose, creates your first device and installs firmware
-on it.</p>
+<p>This guide runs the builder with Docker Compose or pip, creates your first device and installs
+firmware on it.</p>
 <h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A Linux host with Docker and the Compose plugin, on the same LAN as your border routers. A
-  small VM or LXC container is enough. ESP-IDF and its toolchains take several GB of disk.</li>
+<li>A computer on the same LAN as your border routers that runs either Docker with the Compose
+  plugin, or Python 3.10 or newer with <code>git</code> (Linux, macOS or Windows). A small VM or LXC
+  container is enough. ESP-IDF and its toolchains take several GB of disk.</li>
 <li>A supported board, or an ESP32-S3 wired to an ESP32-H2, C6 or C5. See <a href="../../boards/">Boards</a>.</li>
 <li>For the first install: a USB cable and Chrome or Edge. Later installs go over the network.</li>
 </ul>
 <h2 id="run-the-builder">Run the builder<a class="headerlink" href="#run-the-builder" title="Permanent link">&para;</a></h2>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Docker</label><label for="__tabbed_1_2">pip</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
 <p>In an empty folder on the host:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-fsSLO<span class="w"> </span>https://raw.githubusercontent.com/kdpuvvadi/otbr-builder/main/compose.yaml
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">echo</span><span class="w"> </span><span class="s2">"PUBLIC_URL=http://&lt;this-host-ip&gt;:8090"</span><span class="w"> </span>&gt;<span class="w"> </span>.env
@@ -1579,9 +1614,21 @@ on it.</p>
 <p>Open <code>http://&lt;this-host-ip&gt;:8090</code>. Configs and secrets are kept in <code>./config</code>, builds in <code>./data</code>.</p>
 <div class="admonition tip">
 <p class="admonition-title">Keep ESP-IDF between updates</p>
-<p>The first build downloads ESP-IDF and its toolchains (several GB) into the container. Uncomment
-the <code>./esp:/opt/esp</code> volume in <code>compose.yaml</code> so that download survives container updates.
-See <a href="../../reference/compose/">Docker Compose</a>.</p>
+<p>The first build downloads ESP-IDF and its toolchains (several GB) into the container.
+Uncomment the <code>./esp:/opt/esp</code> volume in <code>compose.yaml</code> so that download survives container
+updates. See <a href="../../reference/compose/">Docker Compose</a>.</p>
+</div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip<span class="w"> </span>install<span class="w"> </span>esp-otbr-builder
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>esp-otbr-builder<span class="w"> </span>dashboard<span class="w"> </span>./config
+</code></pre></div>
+<p>Open <code>http://localhost:8090</code>. Configs and secrets are kept in <code>./config</code>. ESP-IDF, toolchains
+and build caches go to your user cache folder (set <code>OTBR_HOME</code> to move them).</p>
+<p>You can also skip the dashboard and work from the terminal with a YAML file of your own. See
+<a href="../command-line/">Command line</a>.</p>
+</div>
+</div>
 </div>
 <h2 id="create-a-device">Create a device<a class="headerlink" href="#create-a-device" title="Permanent link">&para;</a></h2>
 <p>Click <strong>New device</strong>. The wizard asks for:</p>
@@ -1594,8 +1641,18 @@ See <a href="../../reference/compose/">Docker Compose</a>.</p>
 <li><strong>OTA key</strong>: generated for you and stored in <code>secrets.yaml</code>.</li>
 </ol>
 <p>Every answer is checked as you go. You can also run the wizard from a shell:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>otbr-builder<span class="w"> </span>otbr-wizard
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Docker</label><label for="__tabbed_2_2">pip</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>otbr-builder<span class="w"> </span>otbr-wizard
 </code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>esp-otbr-builder<span class="w"> </span>wizard<span class="w"> </span>config/living-room.yaml
+</code></pre></div>
+</div>
+</div>
+</div>
 <h2 id="first-install-over-usb">First install over USB<a class="headerlink" href="#first-install-over-usb" title="Permanent link">&para;</a></h2>
 <p>A new board has no firmware with an OTA endpoint yet, so the first install is over USB:</p>
 <ol>
@@ -1605,6 +1662,7 @@ See <a href="../../reference/compose/">Docker Compose</a>.</p>
    later builds are incremental.</li>
 <li>Pick the serial port and confirm.</li>
 </ol>
+<p>From the command line, plug the board in and run <code>esp-otbr-builder flash config/living-room.yaml</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">USB flashing needs HTTPS</p>
 <p>Browsers allow Web Serial only on <code>https://</code> pages or <code>localhost</code>. Put the builder behind an
@@ -1619,6 +1677,7 @@ card turns green when the builder reaches the router's OTA endpoint on port 8081
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../installing/#over-the-network">Install updates over the network</a>.</li>
+<li><a href="../command-line/">Use the command line</a> to build and install without the dashboard.</li>
 <li><a href="../dashboard/">Tour the dashboard</a>: logs, build history, secrets.</li>
 <li><a href="../troubleshooting/#home-assistant">Add the router to Home Assistant</a> with the built-in
   OpenThread Border Router integration.</li>
@@ -1677,13 +1736,13 @@ card turns green when the builder reaches the router's OTA endpoint on port 8081
         
         
           
-          <a href="../dashboard/" class="md-footer__link md-footer__link--next" aria-label="Next: The dashboard">
+          <a href="../command-line/" class="md-footer__link md-footer__link--next" aria-label="Next: Command line">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                The dashboard
+                Command line
               </div>
             </div>
             <div class="md-footer__button md-icon">

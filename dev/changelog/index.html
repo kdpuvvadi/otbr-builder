@@ -238,6 +238,8 @@
       
         
       
+        
+      
     
     
     
@@ -483,6 +485,8 @@
       
         
       
+        
+      
     
     
     
@@ -542,6 +546,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command line
 
     
   </span>
@@ -1322,6 +1353,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#next-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Next release
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026124" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1440,6 +1482,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#next-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Next release
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#2026124" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1514,6 +1567,14 @@
 <h1 id="changelog">Changelog<a class="headerlink" href="#changelog" title="Permanent link">&para;</a></h1>
 <p>Releases are listed newest first. Full notes for each are on
 <a href="https://github.com/kdpuvvadi/otbr-builder/releases">GitHub releases</a>.</p>
+<h2 id="next-release">Next release<a class="headerlink" href="#next-release" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong><code>esp-otbr-builder</code> on PyPI:</strong> <code>pip install esp-otbr-builder</code> for Linux, macOS and Windows,
+  with <code>wizard</code>, <code>validate</code>, <code>build</code>, <code>flash</code> (USB or <code>--ota</code>), <code>logs</code> and <code>dashboard</code> commands that
+  work on YAML files you write yourself. See <a href="../guides/command-line/">Command line</a>. The container
+  image runs the same package; <code>compose.yaml</code> does not change.</li>
+<li>Firmware is built with Python instead of a shell script, so builds no longer need Docker.</li>
+</ul>
 <h2 id="2026124">2026.12.4<a class="headerlink" href="#2026124" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Documentation site</strong> with versioned docs, published to GitHub Pages for every release.</li>

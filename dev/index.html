@@ -238,6 +238,8 @@
       
         
       
+        
+      
     
     
     
@@ -550,6 +552,8 @@
       
         
       
+        
+      
     
     
     
@@ -609,6 +613,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./guides/command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command line
 
     
   </span>
@@ -1466,10 +1497,11 @@
 
 
 <h1 id="otbr-builder">OTBR Builder<a class="headerlink" href="#otbr-builder" title="Permanent link">&para;</a></h1>
-<p>OTBR Builder is a dashboard for building and installing
-<a href="https://openthread.io/guides/border-router">OpenThread Border Router</a> firmware on ESP32 boards.
-It builds Espressif's <a href="https://github.com/espressif/esp-thread-br">esp-thread-br</a> for you, the way
-ESPHome builds firmware for sensors.</p>
+<p>OTBR Builder builds and installs
+<a href="https://openthread.io/guides/border-router">OpenThread Border Router</a> firmware on ESP32 boards,
+from a dashboard or the command line. It builds Espressif's
+<a href="https://github.com/espressif/esp-thread-br">esp-thread-br</a> for you, the way ESPHome builds
+firmware for sensors.</p>
 <p>Each border router is a short YAML file. Pick a supported board and the pins are filled in for
 you, or describe your own wiring between the Wi-Fi host chip and the Thread radio
 co-processor (RCP). The builder checks the config, compiles the firmware with ESP-IDF, and
@@ -1488,10 +1520,12 @@ installs it over the network, over USB from the browser, or as a download.</p>
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="kt">!secret</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">living_room_ota_key</span>
 </code></pre></div>
 <div class="grid-cards">
-<p><a href="guides/getting-started/"><strong>Getting started</strong> Run the builder with Docker Compose and flash your first router.</a></p>
+<p><a href="guides/getting-started/"><strong>Getting started</strong> Run the builder with Docker Compose or pip and flash your first router.</a></p>
+<p><a href="guides/command-line/"><strong>Command line</strong> <code>esp-otbr-builder</code> builds and installs from a YAML file, on Linux, macOS and Windows.</a></p>
 <p><a href="components/"><strong>Configuration</strong> Every option in a device YAML file.</a></p>
 <p><a href="boards/"><strong>Boards</strong> Supported boards, chips and DIY wiring.</a></p>
 <p><a href="guides/installing/"><strong>Installing firmware</strong> Network, USB and manual installs, and OTA keys.</a></p>
+<p><a href="guides/dashboard/"><strong>The dashboard</strong> Build history, live logs and secrets.</a></p>
 </div>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <ul>
