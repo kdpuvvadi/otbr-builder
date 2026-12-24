@@ -44,3 +44,9 @@ OTBR_VERSION=2026.12.4
 ```
 
 Remove the line to follow `latest` again.
+
+## From the single-router builder
+
+Builders from before multi-device support kept one router's settings in `data/config.json`. On
+first start the builder imports them as `config/otbr.yaml` and moves the old builds under it. Set
+`otbr_ota_key` in **Secrets** to the key the router currently runs with.
