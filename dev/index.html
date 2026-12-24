@@ -1454,7 +1454,7 @@ ESPHome builds firmware for sensors.</p>
 <p>Each border router is a short YAML file. Pick a supported board and the pins are filled in for
 you, or describe your own wiring between the Wi-Fi host chip and the Thread radio
 co-processor (RCP). The builder checks the config, compiles the firmware with ESP-IDF, and
-installs it over Wi-Fi, over USB from the browser, or as a download.</p>
+installs it over the network, over USB from the browser, or as a download.</p>
 <div class="highlight"><span class="filename">config/living-room.yaml</span><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">otbr</span><span class="p">:</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">living-room</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span><span class="nt">address</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">192.168.1.50</span>
@@ -1472,7 +1472,7 @@ installs it over Wi-Fi, over USB from the browser, or as a download.</p>
 <p><a href="guides/getting-started/"><strong>Getting started</strong> Run the builder with Docker Compose and flash your first router.</a></p>
 <p><a href="components/"><strong>Configuration</strong> Every option in a device YAML file.</a></p>
 <p><a href="boards/"><strong>Boards</strong> Supported boards, chips and DIY wiring.</a></p>
-<p><a href="guides/installing/"><strong>Installing firmware</strong> Wireless, USB and manual installs, and OTA keys.</a></p>
+<p><a href="guides/installing/"><strong>Installing firmware</strong> Network, USB and manual installs, and OTA keys.</a></p>
 </div>
 <h2 id="what-you-get">What you get<a class="headerlink" href="#what-you-get" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1482,7 +1482,7 @@ installs it over Wi-Fi, over USB from the browser, or as a download.</p>
   flash pins, and ESP-IDF versions too old for your chips, before anything compiles.</li>
 <li><strong>Fast rebuilds.</strong> Builds are incremental and use ccache. An unchanged config reuses its last
   build, and a router that already runs it is left alone.</li>
-<li><strong>Safe wireless updates.</strong> The router keeps a new image only after it has run healthy for a
+<li><strong>Safe OTA updates.</strong> The router keeps a new image only after it has run healthy for a
   while; otherwise the bootloader rolls back. Updates are authenticated with a per-device key.</li>
 <li><strong>Releases with update notices.</strong> The dashboard tells you when a newer builder release is out.</li>
 </ul>

@@ -1549,7 +1549,7 @@ on it.</p>
 <li>A Linux host with Docker and the Compose plugin, on the same LAN as your border routers. A
   small VM or LXC container is enough. ESP-IDF and its toolchains take several GB of disk.</li>
 <li>A supported board, or an ESP32-S3 wired to an ESP32-H2, C6 or C5. See <a href="../../boards/">Boards</a>.</li>
-<li>For the first install: a USB cable and Chrome or Edge. Later installs go over Wi-Fi.</li>
+<li>For the first install: a USB cable and Chrome or Edge. Later installs go over the network.</li>
 </ul>
 <h2 id="run-the-builder">Run the builder<a class="headerlink" href="#run-the-builder" title="Permanent link">&para;</a></h2>
 <p>In an empty folder on the host:</p>
@@ -1599,7 +1599,7 @@ point named <code>ESP-ThreadBR-XXXX</code>; join it and open <code>http://192.16
 card turns green when the builder reaches the router's OTA endpoint on port 8081.</p>
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../installing/#wirelessly">Install updates wirelessly</a>.</li>
+<li><a href="../installing/#over-the-network">Install updates over the network</a>.</li>
 <li><a href="../dashboard/">Tour the dashboard</a>: logs, build history, secrets.</li>
 <li><a href="../troubleshooting/#home-assistant">Add the router to Home Assistant</a> with the built-in
   OpenThread Border Router integration.</li>
