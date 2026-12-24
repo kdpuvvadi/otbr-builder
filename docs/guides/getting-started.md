@@ -3,6 +3,11 @@
 This guide runs the builder with Docker Compose or pip, creates your first device and installs
 firmware on it.
 
+!!! tip
+    Only want a working border router on a supported board? [Install from the browser](../install.md)
+    flashes a ready-made image over USB, with no builder to set up. You can adopt it into the
+    builder later.
+
 ## What you need
 
 - A computer on the same LAN as your border routers that runs either Docker with the Compose

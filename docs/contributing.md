@@ -85,4 +85,4 @@ Done once, for the `publish` job in `release.yml`:
     | `R2_BUCKET` | variable | Bucket name |
     | `FIRMWARE_BASE_URL` | variable | The bucket's custom domain, for example `https://otbr-fw.puvvadi.net` |
 
-5. Set `extra.firmware_base_url` in `mkdocs.yml` to the same URL.
+5. Set `data-firmware-base-url` in `docs/install.md` to the same URL.
