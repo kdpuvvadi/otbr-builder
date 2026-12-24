@@ -12,6 +12,8 @@ Releases are listed newest first. Full notes for each are on
 - **Improv serial:** a router without `wifi.ssid` also takes Wi-Fi details over USB with
   [Improv](https://www.improv-wifi.com/serial/), next to the setup access point. Turn it off with
   `wifi: {improv: false}`.
+- **Release images:** every release attaches a ready-made image for each board preset, with no
+  Wi-Fi details and no OTA key. Flash it, set up Wi-Fi, then adopt it with the builder.
 
 ## 2026.12.7
 
