@@ -170,6 +170,7 @@ function routerStatus(d) {
 
 function updateAvailable(d) {
   const st = d.router.status;
+  if (d.valid && d.firmware_outdated) return true;
   const last = d.last_build;
   if (!(d.device && st && last && last.status === "success")) return false;
   // The version is release + ESP-IDF, so a changed config keeps it; compare with the build last installed too.
@@ -259,7 +260,7 @@ function cardHtml(d) {
     <div class="card-bot">
       <button class="btn primary sm" data-act="edit">${icon("pencil")}Edit</button>
       <button class="iconbtn" data-act="logs" title="Live logs from the router">${icon("logs")}</button>
-      ${updateAvailable(d) ? `<button class="btn sm" data-act="update" title="Install the latest build">${icon("arrowup")}Update</button>` : ""}
+      ${updateAvailable(d) ? `<button class="btn sm" data-act="update" title="${esc(updateHint(d))}">${icon("arrowup")}Update</button>` : ""}
       <div class="spacer"></div>
       <button class="iconbtn bare" data-act="menu" title="More">${icon("dots")}</button>
     </div>
@@ -294,7 +295,7 @@ function onDeviceClick(e) {
   const d = state.devices.find((x) => x.name === name);
   if (act.dataset.act === "edit") openEditor(name);
   else if (act.dataset.act === "logs") openDeviceLogs(name);
-  else if (act.dataset.act === "update") openInstall(name, d.last_build.id);
+  else if (act.dataset.act === "update") quickUpdate(name);
   else if (act.dataset.act === "menu") showMenu(act, deviceMenu(d));
 }
 
@@ -413,7 +414,7 @@ function renderDrawer() {
   else if (dev) chips.push(`<span class="pill warn">${icon("lock")}OTA key inline</span>`);
   if (!d.valid) chips.push(`<span class="pill err">${icon("alert")}${d.errors} config error${d.errors === 1 ? "" : "s"}</span>`);
   if (d.warnings) chips.push(`<span class="pill warn">${d.warnings} warning${d.warnings === 1 ? "" : "s"}</span>`);
-  if (updateAvailable(d)) chips.push(`<span class="pill info">${icon("arrowup")}Update available</span>`);
+  if (updateAvailable(d)) chips.push(`<span class="pill info" title="${esc(updateHint(d))}">${icon("arrowup")}${d.firmware_outdated ? `Firmware from builder ${esc(firmwareRelease(st.version))}` : "Update available"}</span>`);
 
   let idf = dev ? esc(dev.idf_version) + (dev.idf_requested === "recommended" ? ` <span class="muted small">(recommended)</span>` : "") : "-";
   if (dev && st && st.idf && st.idf !== dev.idf_version) idf += ` <span class="tag warn">router runs ${esc(st.idf)}</span>`;
@@ -450,6 +451,8 @@ function renderDrawer() {
           ${events.map((e) => `<div class="ev"><span class="muted">${esc(e.time.replace("T", " "))}</span> ${esc(e.text)}</div>`).join("")}</details>` : ""}
       </div>
     </div>
+    ${updateAvailable(d) ? `<div class="dr-update"><span>${esc(updateHint(d))}</span>
+      <button class="btn primary" onclick="quickUpdate('${n}')">${icon("arrowup")}Update</button></div>` : ""}
     <div class="dr-foot">
       <button class="btn primary block" onclick="openEditor('${n}')">${icon("pencil")}Edit</button>
       <button class="btn block" onclick="openInstall('${n}')" ${d.valid ? "" : "disabled"}>${icon("upload")}Install</button>
@@ -926,14 +929,42 @@ async function startInstall(name, mode, buildId) {
   if (buildId) body.build_id = buildId;
   else { body.rebuild_rcp = $("#opt-rcp").checked; body.clean = $("#opt-clean").checked; }
   try {
-    const r = await api("POST", `/api/devices/${name}/install`, body);
-    const b = r.build;
-    if (r.up_to_date) return showConsole(name, b.id, mode, "uptodate", Date.now(), null, `The router already runs ${b.version}, built from this exact config.`);
-    const note = r.reused ? `Nothing changed since build ${b.id}; using it instead of rebuilding (Clean build files forces a rebuild).` : "";
-    showConsole(name, b.id, mode, b.status !== "running" ? (mode === "ota" ? "push" : "done") : "build", Date.now(), null, note);
+    showInstallResult(name, mode, await api("POST", `/api/devices/${name}/install`, body));
   } catch (e) {
     $("#inst-err").innerHTML = `<div class="warnbox">${esc(e.message)}</div>${e.data && e.data.issues ? issuesHtml(e.data.issues, false) : ""}`;
     $$(".mode").forEach((b) => { b.disabled = b.dataset.m === "ota" && !state.devices.find((d) => d.name === name)?.address; });
+  }
+}
+
+function showInstallResult(name, mode, r) {
+  const b = r.build;
+  if (r.up_to_date) return showConsole(name, b.id, mode, "uptodate", Date.now(), null, `The router already runs ${b.version}, built from this exact config.`);
+  const note = r.reused ? `Nothing changed since build ${b.id}; using it instead of rebuilding (Clean build files forces a rebuild).` : "";
+  showConsole(name, b.id, mode, b.status !== "running" ? (mode === "ota" ? "push" : "done") : "build", Date.now(), null, note);
+}
+
+function firmwareRelease(version) {
+  return (version || "").replace(/-v\d[^-]*$/, "");
+}
+
+function updateHint(d) {
+  const running = d.router.status && d.router.status.version;
+  if (d.firmware_outdated) {
+    return `The router runs firmware from builder ${firmwareRelease(running)}. Rebuild with ${state.info.version} and install over Wi-Fi.`;
+  }
+  return "Install the latest build over Wi-Fi.";
+}
+
+// Build if needed (an unchanged config from this builder release reuses its build), then install over Wi-Fi.
+async function quickUpdate(name) {
+  const d = state.devices.find((x) => x.name === name);
+  if (!d || !d.valid || !d.address) return openInstall(name);
+  try {
+    showInstallResult(name, "ota", await api("POST", `/api/devices/${name}/install`, { mode: "ota" }));
+  } catch (e) {
+    await openInstall(name);
+    const err = $("#inst-err");
+    if (err) err.innerHTML = `<div class="warnbox">${esc(e.message)}</div>`;
   }
 }
 
