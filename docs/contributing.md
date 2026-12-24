@@ -37,8 +37,10 @@ Add `builder/boards/<id>.yaml` with `title`, `description`, `docs_url`, `host`, 
 
 ```sh
 pip install -r docs/requirements.txt
-mkdocs serve        # http://127.0.0.1:8000
+zensical serve      # http://127.0.0.1:8000
 ```
+
+The site is built with [Zensical](https://zensical.org) from `mkdocs.yml`.
 
 ## Releases
 
