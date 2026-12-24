@@ -5,6 +5,7 @@ and takes updates from anyone on the network until it is adopted (esp-otbr-build
 
     python -m otbr_builder.release --list
     python -m otbr_builder.release --board esp-thread-br-v1.2 --out dist/firmware
+    python -m otbr_builder.release --out dist/firmware --index index.json
 """
 import argparse
 import dataclasses
@@ -13,6 +14,7 @@ import json
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import boards, build, config, paths
@@ -83,6 +85,23 @@ def package(board_id, device, build_dir, out, version, run=subprocess.run):
     return info
 
 
+def update_index(index, folder, version, date):
+    """Put the release in ``folder`` (one <board>/board.json each) at the top of the installer's index.
+
+    The index lists releases newest first; manifest paths are relative to the index.
+    """
+    infos = sorted((json.loads(p.read_text()) for p in Path(folder).glob("*/board.json")), key=lambda i: i["board"])
+    if not infos:
+        raise ReleaseError(f"no board.json under {folder}")
+    entry = {
+        "version": version, "idf": infos[0]["idf_version"], "date": date,
+        "boards": [{"id": i["board"], "title": i["title"], "chip": i["host_chip"],
+                    "manifest": f"{version}/{i['slug']}/manifest.json"} for i in infos],
+    }
+    releases = [r for r in index.get("releases", []) if r.get("version") != version]
+    return {"releases": [entry, *releases]}
+
+
 def build_release(board_id, out, version=paths.VERSION):
     device = generic_device(board_id)
     root = paths.DATA / "release" / slug(board_id)
@@ -104,9 +123,19 @@ def main(argv=None):
     parser.add_argument("--board", help="board preset to build")
     parser.add_argument("--out", type=Path, default=Path("dist/firmware"), help="folder for <board>/ (default: %(default)s)")
     parser.add_argument("--version", default=paths.VERSION, help="version in the file names (default: %(default)s)")
+    parser.add_argument("--index", type=Path, help="add the images in --out to this index.json (created if missing)")
     args = parser.parse_args(argv)
     if args.list:
         print(json.dumps(sorted(boards.load_all())))
+        return 0
+    if args.index:
+        index = json.loads(args.index.read_text()) if args.index.is_file() else {}
+        try:
+            index = update_index(index, args.out, args.version, datetime.now(timezone.utc).date().isoformat())
+        except ReleaseError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        args.index.write_text(json.dumps(index, indent=2) + "\n")
         return 0
     if args.board not in boards.load_all():
         parser.error(f"--board must be one of: {', '.join(sorted(boards.load_all()))}")

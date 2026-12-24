@@ -46,3 +46,28 @@ def test_package_merges_the_parts_and_writes_the_manifest(tmp_path):
     assert manifest["version"] == "2026.12.8" and manifest["new_install_improv_wait_time"] == 15
     assert manifest["builds"] == [{"chipFamily": "ESP32-S3", "parts": [{"path": info["file"], "offset": 0}]}]
     assert json.loads((folder / "board.json").read_text())["sha256"] == info["sha256"]
+
+
+def test_index_puts_the_release_first_and_replaces_a_rerun(tmp_path):
+    for board, slug in (("esp-thread-br-v1.2", "esp-thread-br-v1.2"),
+                        ("esp32s3-devkitc+esp32h2-devkitm", "esp32s3-devkitc-esp32h2-devkitm")):
+        (tmp_path / slug).mkdir()
+        (tmp_path / slug / "board.json").write_text(json.dumps(
+            {"board": board, "slug": slug, "title": board.upper(), "host_chip": "esp32s3", "idf_version": "v6.1.1"}))
+    old = {"releases": [{"version": "2026.12.8", "boards": []}, {"version": "2026.12.7", "boards": []}]}
+    index = release.update_index(old, tmp_path, "2026.12.8", "2026-12-24")
+    assert [r["version"] for r in index["releases"]] == ["2026.12.8", "2026.12.7"]
+    top = index["releases"][0]
+    assert top["idf"] == "v6.1.1" and top["date"] == "2026-12-24"
+    assert top["boards"][1] == {"id": "esp32s3-devkitc+esp32h2-devkitm", "title": "ESP32S3-DEVKITC+ESP32H2-DEVKITM",
+                                "chip": "esp32s3",
+                                "manifest": "2026.12.8/esp32s3-devkitc-esp32h2-devkitm/manifest.json"}
+
+
+def test_index_command_creates_a_missing_file(tmp_path):
+    (tmp_path / "b").mkdir()
+    (tmp_path / "b" / "board.json").write_text(json.dumps(
+        {"board": "b", "slug": "b", "title": "B", "host_chip": "esp32s3", "idf_version": "v6.1.1"}))
+    index = tmp_path / "index.json"
+    assert release.main(["--out", str(tmp_path), "--index", str(index), "--version", "2026.12.9"]) == 0
+    assert json.loads(index.read_text())["releases"][0]["boards"][0]["manifest"] == "2026.12.9/b/manifest.json"
