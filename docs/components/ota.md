@@ -12,10 +12,14 @@ ota:
 
 ## Configuration variables
 
-**key** (*Required*, string)
+**key** (*Optional*, string)
 :   The OTA key: 32 to 128 characters of `A-Z a-z 0-9 _ -`. Keep it in `secrets.yaml`; the wizard
     and **Secrets > Generate OTA key** create one. Only its SHA-256 hash is compiled into the firmware. Uploads,
     remote updates and `GET /log` need it as `Authorization: Bearer <key>`.
+
+    Without a key the image is **open**: anyone on your network can install firmware on the router
+    or read its log, and `validate` warns about it. Open routers report `"locked": false` in
+    `/ota/status`. Use a key for any router you keep running.
 
 **mark_valid_after** (*Optional*, duration, default `60s`)
 :   How long a newly installed image has to run, with the border router web server up, before the

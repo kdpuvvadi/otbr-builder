@@ -30,7 +30,7 @@ thread:          # optional
 | `board` | yes | [board](board.md) |
 | `esp_idf` | no | [esp_idf](esp_idf.md) |
 | `wifi` | no | [wifi](wifi.md) |
-| `ota` | for installs over the network | [ota](ota.md) |
+| `ota` | no (recommended: without `ota.key` anyone on the network can install firmware) | [ota](ota.md) |
 | `thread` | no | [thread](thread.md) |
 
 Values can come from `secrets.yaml` with `!secret <name>`; see [Secrets](secrets.md).

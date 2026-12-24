@@ -26,6 +26,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "nvs.h"
 #include "psa/crypto.h"
 #include "sdkconfig.h"
 
@@ -45,7 +46,12 @@
 #define UPLOAD_MAX_TIMEOUTS 6
 #define RESTART_DELAY_US (1500 * 1000LL)
 
-_Static_assert(sizeof(OTBR_OTA_TOKEN_SHA256) == 65, "OTBR_OTA_TOKEN_SHA256 must be 64 hex characters");
+#define KEY_NVS_NAMESPACE "otbr_ota"
+#define KEY_NVS_NAME "key_sha256"
+#define KEY_SHA256_LEN 64
+
+_Static_assert(sizeof(OTBR_OTA_TOKEN_SHA256) == KEY_SHA256_LEN + 1 || sizeof(OTBR_OTA_TOKEN_SHA256) == 1,
+               "OTBR_OTA_TOKEN_SHA256 must be empty or 64 hex characters");
 
 typedef enum {
     OTA_STATE_IDLE,
@@ -133,9 +139,50 @@ static void clear_ota_log(void)
     taskEXIT_CRITICAL(&s_ota_log_lock);
 }
 
+/* SHA-256 (hex) of the key uploads must present: the one compiled in, else the one stored in NVS. Empty means the
+ * router is open and accepts requests without a key. */
+static char s_key_sha256[KEY_SHA256_LEN + 1];
+
+static bool is_key_sha256(const char *value)
+{
+    if (strlen(value) != KEY_SHA256_LEN) {
+        return false;
+    }
+    for (const char *c = value; *c; c++) {
+        if (!isxdigit((unsigned char)*c) || isupper((unsigned char)*c)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void load_key(void)
+{
+    nvs_handle_t nvs;
+    size_t len = sizeof(s_key_sha256);
+
+    s_key_sha256[0] = '\0';
+    if (sizeof(OTBR_OTA_TOKEN_SHA256) > 1) {
+        strlcpy(s_key_sha256, OTBR_OTA_TOKEN_SHA256, sizeof(s_key_sha256));
+        return;
+    }
+    if (nvs_open(KEY_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return;
+    }
+    if (nvs_get_str(nvs, KEY_NVS_NAME, s_key_sha256, &len) != ESP_OK || !is_key_sha256(s_key_sha256)) {
+        s_key_sha256[0] = '\0';
+    }
+    nvs_close(nvs);
+}
+
+static bool ota_locked(void)
+{
+    return s_key_sha256[0] != '\0';
+}
+
 static bool token_matches(const char *token)
 {
-    static const char expected[] = OTBR_OTA_TOKEN_SHA256;
+    const char *expected = s_key_sha256;
     static const char hex_digits[] = "0123456789abcdef";
     uint8_t hash[32];
     size_t hash_len = 0;
@@ -158,6 +205,9 @@ static bool request_authorized(httpd_req_t *req)
     char header[AUTH_HDR_MAX_LEN];
     size_t len = httpd_req_get_hdr_value_len(req, "Authorization");
 
+    if (!ota_locked()) {
+        return true;
+    }
     if (len == 0 || len >= sizeof(header) ||
         httpd_req_get_hdr_value_str(req, "Authorization", header, sizeof(header)) != ESP_OK ||
         strncmp(header, BEARER_PREFIX, strlen(BEARER_PREFIX)) != 0) {
@@ -214,10 +264,11 @@ static esp_err_t send_status(httpd_req_t *req, const char *http_status)
     snprintf(body, sizeof(body),
              "{\"version\":\"%s\",\"project\":\"%s\",\"idf\":\"%s\",\"built\":\"%s %s\",\"partition\":\"%s\","
              "\"pending_verify\":%s,\"state\":\"%s\",\"error\":\"%s\",\"uptime_s\":%lld,\"reset_reason\":\"%s\","
-             "\"rcp\":\"%s\"}",
+             "\"rcp\":\"%s\",\"locked\":%s}",
              app->version, app->project_name, app->idf_ver, app->date, app->time, running->label,
              pending_verify ? "true" : "false", s_state_names[state], state == OTA_STATE_FAILED ? s_last_error : "",
-             esp_timer_get_time() / 1000000, reset_reason_name(esp_reset_reason()), rcp_version);
+             esp_timer_get_time() / 1000000, reset_reason_name(esp_reset_reason()), rcp_version,
+             ota_locked() ? "true" : "false");
     httpd_resp_set_status(req, http_status);
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, body);
@@ -561,6 +612,10 @@ esp_err_t otbr_ota_init(void)
     const httpd_uri_t device_log_uri = {.uri = "/log", .method = HTTP_GET, .handler = device_log_get_handler};
     const esp_timer_create_args_t restart_args = {.callback = restart_cb, .name = "otbr_ota_restart"};
 
+    load_key();
+    if (!ota_locked()) {
+        ESP_LOGW(TAG, "No OTA key set: anyone on the network can install firmware until the router is adopted");
+    }
     ESP_RETURN_ON_ERROR(start_mark_valid_check(), TAG, "Failed to start rollback health check");
     ESP_RETURN_ON_ERROR(esp_register_shutdown_handler(mark_valid_on_shutdown), TAG, "Failed to add shutdown hook");
     ESP_RETURN_ON_ERROR(esp_timer_create(&restart_args, &s_restart_timer), TAG, "Failed to create restart timer");

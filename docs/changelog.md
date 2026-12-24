@@ -3,6 +3,11 @@
 Releases are listed newest first. Full notes for each are on
 [GitHub releases](https://github.com/kdpuvvadi/otbr-builder/releases).
 
+## Next release
+
+- **`ota.key` is optional.** Without it the router is open: it takes installs and log requests from
+  anyone on the network, and `validate` warns about it. `/ota/status` reports `locked`.
+
 ## 2026.12.7
 
 - **`esp-otbr-builder` on PyPI:** `pip install esp-otbr-builder` for Linux, macOS and Windows,

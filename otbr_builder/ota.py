@@ -32,6 +32,11 @@ def key_sha256(key):
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def auth_headers(key):
+    """Bearer header for the router's OTA endpoint; none without a key (open routers accept that)."""
+    return {"Authorization": f"Bearer {key}"} if key else {}
+
+
 def normalize_url(address):
     """'10.20.30.170', 'host:port' or 'http://host:port' -> 'http://host:port' ('' if blank)."""
     value = (address or "").strip().rstrip("/")
@@ -59,6 +64,8 @@ def describe(status, error):
         text += " (pending verify)"
     if status.get("error"):
         text += f" error={status['error']}"
+    if status.get("locked") is False:
+        text += " (open: no OTA key)"
     return text
 
 
@@ -69,8 +76,7 @@ def probe_upload(target, key):
 
     Returns 'upload', 'download' (older firmware), 'unauthorized' or 'unreachable: <reason>'.
     """
-    req = urllib.request.Request(f"{target}/ota/upload", data=b"", method="POST",
-                                 headers={"Authorization": f"Bearer {key}"})
+    req = urllib.request.Request(f"{target}/ota/upload", data=b"", method="POST", headers=auth_headers(key))
     try:
         with urllib.request.urlopen(req, timeout=10):
             return "upload"
@@ -90,7 +96,8 @@ def upload_image(target, key, path, log=lambda _line: None):
     conn = http.client.HTTPConnection(url.hostname, url.port or 80, timeout=UPLOAD_TIMEOUT_S)
     try:
         conn.putrequest("POST", "/ota/upload")
-        conn.putheader("Authorization", f"Bearer {key}")
+        for name, value in auth_headers(key).items():
+            conn.putheader(name, value)
         conn.putheader("Content-Type", "application/octet-stream")
         conn.putheader("Content-Length", str(size))
         conn.endheaders()
@@ -112,7 +119,7 @@ def upload_image(target, key, path, log=lambda _line: None):
 def request_update(target, key, image_url):
     """Older firmware: ask the router to download the image itself. Returns (HTTP status, body)."""
     req = urllib.request.Request(f"{target}/ota/update", data=image_url.encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "text/plain"})
+                                 headers={**auth_headers(key), "Content-Type": "text/plain"})
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             return resp.status, resp.read().decode()
@@ -161,6 +168,9 @@ def install(target, key, image, version, log, poll_s=2.0, sleep=time.sleep):
     or what the router did instead. Raises OtaError when the router cannot take the upload at all.
     """
     probe = probe_upload(target, key)
+    if probe == "unauthorized" and not key:
+        raise OtaError("unauthorized", "the router is locked with an OTA key (HTTP 401): set ota.key in the config, "
+                                       "or pass the key it uses (--key)")
     if probe == "unauthorized":
         raise OtaError("unauthorized", "router refused the OTA key (HTTP 401): it runs firmware built with a "
                                        "different key. Install once with the old key (--key), or over USB")
@@ -232,7 +242,7 @@ def fetch_ota_log(url, timeout=4):
 
 def fetch_router_log(url, key, since=0, timeout=5):
     """Output of the router's live log (GET /log) after byte ``since``: {text, next, start}. Raises OtaError."""
-    req = urllib.request.Request(f"{url}/log?since={since}", headers={"Authorization": f"Bearer {key}"})
+    req = urllib.request.Request(f"{url}/log?since={since}", headers=auth_headers(key))
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return {"text": resp.read().decode(errors="replace"),
@@ -243,7 +253,8 @@ def fetch_router_log(url, key, since=0, timeout=5):
             raise OtaError("unsupported", "the router firmware has no live log yet; install a current build once")
         if exc.code == 401:
             raise OtaError("unauthorized",
-                           "the router rejected the OTA key (it runs firmware built with another key)")
+                           "the router rejected the OTA key (it runs firmware built with another key)" if key else
+                           "the router is locked with an OTA key: set ota.key in the config")
         raise OtaError("http", f"router answered HTTP {exc.code}")
     except Exception as exc:  # noqa: BLE001 - shown while the caller keeps retrying
         raise OtaError("offline", f"router unreachable ({getattr(exc, 'reason', exc)})")

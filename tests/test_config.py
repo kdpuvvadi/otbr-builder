@@ -85,6 +85,14 @@ def test_good_diy_defaults():
     assert any(i["level"] == "info" and i["path"] == "wifi" for i in issues)
 
 
+def test_no_ota_key_builds_an_open_image_with_a_warning():
+    device, issues = check("otbr: {name: open}\nboard: esp-thread-br-v1.2\n")
+    assert not errors(issues), issues
+    assert device.ota_key == "" and device.ota_port == 8081 and device.mark_valid_after_s == 60
+    assert any(w["path"] == "ota" and "anyone on your network" in w["message"] for w in warnings(issues))
+    assert device.summary()["ota_key_sha256"] is None
+
+
 def test_diy_from_base_with_override():
     device, issues = check("""\
     otbr: {name: x}
