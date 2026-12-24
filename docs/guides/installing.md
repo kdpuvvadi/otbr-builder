@@ -46,9 +46,15 @@ already runs it, the install stops with *already up to date*.
 ## Firmware versions
 
 Firmware is versioned `<builder release>-<ESP-IDF version>`, for example `2026.12.4-v6.1.1`.
-The router reports it at `GET /ota/status`. Because a config change keeps the same version, the
-dashboard also compares the latest build with the build last installed to decide whether an
-update is pending.
+The router reports it at `GET /ota/status`. A device shows *update available* when:
+
+- the router runs firmware from a different builder release than the one you're running (after
+  you [update the builder](updating.md)), or
+- the latest build differs from the build last installed on the router (after a config change).
+
+Click **Update** on the card or in the side panel to build and install over Wi-Fi in one step.
+Builds are only reused within the same builder release, so after a builder update **Update**
+always compiles fresh firmware.
 
 ## OTA keys
 

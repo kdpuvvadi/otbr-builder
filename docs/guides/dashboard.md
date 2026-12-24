@@ -10,7 +10,7 @@ Each device in `config/` gets a card with its status:
 | --- | --- |
 | Online | The router's OTA endpoint answers. |
 | Offline | The endpoint doesn't answer, or no address is set. |
-| Update available | The router runs a different build than the latest one for this config. |
+| Update available | The router runs firmware from an older builder release, or not the latest build of this config. **Update** builds and installs it over Wi-Fi. |
 | Errors / warnings | The YAML fails validation, or has warnings. |
 
 Use the search box and **Filters** (online, offline, needs attention, update available) to narrow

@@ -174,7 +174,7 @@ def build_json(meta):
 
 def sources_digest():
     """Digest of everything in the repo that goes into the firmware besides the device config."""
-    h = hashlib.sha256()
+    h = hashlib.sha256(VERSION.encode())
     paths = [REPO / "firmware" / "esp-thread-br.ref", REPO / "firmware" / "esp-thread-br.patch", Path(BUILD_SH)]
     paths += sorted(p for p in (REPO / "components").rglob("*") if p.is_file())
     for path in paths:
@@ -656,6 +656,17 @@ def chips():
 
 # ---------- routes: devices ----------
 
+def firmware_release(version):
+    """Builder release a firmware version was built by: '2026.12.3-v6.1.1' -> '2026.12.3'."""
+    return version.rsplit("-v", 1)[0] if version else ""
+
+
+def firmware_outdated(status):
+    """True when the router runs firmware from another builder release (or the old timestamp format)."""
+    running = (status or {}).get("version") or ""
+    return bool(running and updates.parse(VERSION)) and firmware_release(running) != VERSION
+
+
 def device_card(name):
     text, device, issues = load_device(name)
     with state_lock:
@@ -671,6 +682,7 @@ def device_card(name):
         "device": device.summary() if device else None,
         "address": device.address if device else config_address(name),
         "router": {k: r[k] for k in ("url", "status", "error", "checked", "last_ok")},
+        "firmware_outdated": firmware_outdated(r.get("status")),
         "push": {k: push[k] for k in ("build_id", "version")} if push else None,
         "last_build": build_json(builds[0]) if builds else None,
         "deployed": build_json(deployed) if deployed else None,
