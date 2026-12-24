@@ -1,6 +1,6 @@
 site_name: OTBR Builder
 site_description: Build and install OpenThread Border Router firmware for ESP32 boards from YAML.
-site_url: https://kdpuvvadi.github.io/otbr-builder/
+site_url: https://otbr.puvvadi.net/
 repo_url: https://github.com/kdpuvvadi/otbr-builder
 repo_name: kdpuvvadi/otbr-builder
 edit_uri: edit/main/docs/
@@ -39,6 +39,9 @@ theme:
 extra_css:
   - assets/extra.css
 
+extra_javascript:
+  - javascripts/installer.js
+
 extra:
   version:
     provider: mike
@@ -72,6 +75,7 @@ nav:
   - Home: index.md
   - Guides:
       - Getting started: guides/getting-started.md
+      - Install from the browser: install.md
       - Command line: guides/command-line.md
       - The dashboard: guides/dashboard.md
       - Installing firmware: guides/installing.md
