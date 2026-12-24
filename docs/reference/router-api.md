@@ -4,7 +4,8 @@ Firmware built by OTBR Builder runs a small HTTP server on [`ota.port`](../compo
 (8081 by default), next to the border router's own web UI and REST API on port 80. The builder
 uses it for status, live logs and installs over the network.
 
-Endpoints marked **key** need `Authorization: Bearer <ota key>`.
+Endpoints marked **key** need `Authorization: Bearer <ota key>`, unless the router is open (built
+without [`ota.key`](../components/ota.md) and no key set since). Open routers take them without one.
 
 | Method | Path | Key | Purpose |
 | --- | --- | --- | --- |
@@ -28,7 +29,8 @@ Endpoints marked **key** need `Authorization: Bearer <ota key>`.
   "error": "",
   "uptime_s": 5321,
   "reset_reason": "software",
-  "rcp": "..."
+  "rcp": "...",
+  "locked": true
 }
 ```
 
@@ -47,6 +49,9 @@ Endpoints marked **key** need `Authorization: Bearer <ota key>`.
 
 `rcp`
 :   Version string of the RCP firmware stored on the host.
+
+`locked`
+:   `true` when the endpoints marked **key** need the OTA key, `false` for an open router.
 
 ## POST /ota/upload
 
