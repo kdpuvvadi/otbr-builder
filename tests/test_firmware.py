@@ -2,6 +2,7 @@ import io
 import json
 import os
 import stat
+import sys
 import tarfile
 import zipfile
 
@@ -198,6 +199,16 @@ def test_idf_chips_are_installed_once(tmp_path, monkeypatch):
     calls.clear()
     idf.install()
     assert calls == [("install", "cmake", "ninja")]
+
+
+def test_run_streams_output_without_download_progress(capsys):
+    code = "print('start'); print('37%'); print('  38.5% '); print('end')"
+    firmware.run([sys.executable, "-c", code], dict(os.environ))
+    assert capsys.readouterr().out == "start\nend\n"
+    with pytest.raises(firmware.BuildError, match="exited with 3"):
+        firmware.run([sys.executable, "-c", "raise SystemExit(3)"], dict(os.environ))
+    with pytest.raises(firmware.BuildError, match="could not run"):
+        firmware.run(["/no/such/program"], dict(os.environ))
 
 
 def test_main_needs_its_folders(capsys):

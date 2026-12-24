@@ -32,6 +32,9 @@ KEEP = ("examples/*/build", "examples/*/managed_components", "examples/*/sdkconf
         "examples/*/dependencies.lock", "examples/*/sdkconfig.builder", "examples/*/version.txt")
 
 
+PROGRESS_RE = re.compile(r"^\s*\d+(\.\d+)?%\s*$")
+
+
 class BuildError(Exception):
     pass
 
@@ -183,7 +186,8 @@ def untar_stripped(url, dest):
                     parts = member.name.split("/", 1)
                     if len(parts) < 2 or not parts[1] or member.name.startswith("pax_global_header"):
                         continue
-                    member.name = parts[1]
+                    # The extended-length prefix on Windows accepts backslashes only.
+                    member.name = parts[1].replace("/", os.sep)
                     yield member
             kwargs = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
             tar.extractall(long_path(dest), members=members(), **kwargs)
@@ -197,11 +201,16 @@ def run(command, env, cwd=None, extra_env=None):
     env = {**env, **(extra_env or {})}
     printable = " ".join(str(c) for c in command)
     try:
-        subprocess.run([str(c) for c in command], env=env, cwd=cwd, check=True)
-    except subprocess.CalledProcessError as exc:
-        raise BuildError(f"{printable} exited with {exc.returncode}") from None
+        proc = subprocess.Popen([str(c) for c in command], env=env, cwd=cwd, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     except OSError as exc:
         raise BuildError(f"could not run {printable}: {exc}") from None
+    for line in proc.stdout:
+        # Download progress would print one line per percent point into the build log.
+        if not PROGRESS_RE.match(line):
+            print(line, end="", flush=True)
+    if proc.wait():
+        raise BuildError(f"{printable} exited with {proc.returncode}")
 
 
 def capture(command, env, cwd=None):
