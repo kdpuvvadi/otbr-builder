@@ -94,6 +94,61 @@ jobs:
         with:
           skip-existing: true
 
+  firmware-boards:
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      boards: ${{ steps.list.outputs.boards }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - id: list
+        run: echo "boards=$(python -m otbr_builder.release --list)" >> "$GITHUB_OUTPUT"
+
+  # One generic image per board preset (no Wi-Fi, no OTA key) for the browser installer, attached to the release.
+  firmware:
+    needs: [release, firmware-boards]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        board: ${{ fromJSON(needs.firmware-boards.outputs.boards) }}
+    env:
+      OTBR_HOME: /home/runner/otbr
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      # ESP-IDF and its tools only: the work folders differ per board.
+      - uses: actions/cache@v5
+        with:
+          path: |
+            /home/runner/otbr/idf
+            /home/runner/otbr/tools
+          key: esp-idf-${{ runner.os }}-${{ hashFiles('otbr_builder/sources/idf.yaml') }}
+      - name: Build
+        env:
+          BOARD: ${{ matrix.board }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: python -m otbr_builder.release --board "$BOARD" --out dist/firmware --version "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ strategy.job-index }}
+          path: dist/firmware/
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: gh release upload "v$VERSION" dist/firmware/*/*.bin --clobber
+
   # Releases made with GITHUB_TOKEN do not fire `release` events, so call the image build directly.
   docker:
     needs: release
