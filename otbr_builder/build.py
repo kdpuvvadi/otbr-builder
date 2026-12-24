@@ -8,6 +8,7 @@ threads or locks.
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -187,6 +188,11 @@ def run_build(root, meta, command=None, on_line=None):
     out = Path(root) / meta["id"]
     try:
         with open(out / BUILD_LOG_FILE, "wb") as log:
+            header = f"== OTBR Builder {VERSION} (Python {platform.python_version()}, {platform.system()} " \
+                     f"{platform.machine()})"
+            log.write(header.encode() + b"\n")
+            if on_line:
+                on_line(header)
             proc = subprocess.Popen(command or build_command(out, meta), stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, env=build_env())
             for line in proc.stdout:

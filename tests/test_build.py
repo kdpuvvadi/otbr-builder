@@ -72,7 +72,8 @@ def test_run_build_success_streams_lines_and_cleans_secrets(tmp_path, device):
     lines = []
     done = build.run_build(tmp_path, meta, fake_command(tmp_path)(out), lines.append)
     assert done["status"] == "success" and done["size"] == 5 and "finished" in done
-    assert lines == ["== fake build", "== BUILD_OK"]
+    assert lines[0].startswith(f"== OTBR Builder {build.VERSION} (Python ")
+    assert lines[1:] == ["== fake build", "== BUILD_OK"]
     assert (out / build.BUILD_LOG_FILE).read_text().splitlines() == lines
     assert not (out / build.BUILD_KEY_FILE).exists() and not (out / build.BUILD_INPUTS_FILE).exists()
     assert build.load_meta(tmp_path, meta["id"])["status"] == "success"
