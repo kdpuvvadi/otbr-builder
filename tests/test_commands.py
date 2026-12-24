@@ -239,6 +239,29 @@ def test_usb_and_ota_are_exclusive(device_file):
         cli.main(["flash", str(device_file), "--ota", "--device", "COM3"])
 
 
+# ---------- adopt ----------
+
+def test_adopt_locks_the_router_with_the_config_key(device_file, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(ota, "adopt", lambda target, key, current: calls.append((target, key, current)) or "locked")
+    assert cli.main(["adopt", str(device_file), "--key", "o" * 40]) == 0
+    assert calls == [("http://10.20.30.170:8081", "k" * 40, "o" * 40)]
+    assert "living-room: locked" in capsys.readouterr().out
+
+
+def test_adopt_needs_a_key_and_an_address_and_reports_router_errors(device_file, monkeypatch, capsys):
+    device_file.write_text(YAML.replace("ota:\n  key: !secret k\n", ""))
+    assert cli.main(["adopt", str(device_file)]) == 1
+    assert "ota.key" in capsys.readouterr().err
+    device_file.write_text(YAML.replace("  address: 10.20.30.170\n", ""))
+    assert cli.main(["adopt", str(device_file)]) == 1
+    assert "otbr.address" in capsys.readouterr().err
+    device_file.write_text(YAML)
+    monkeypatch.setattr(ota, "adopt", lambda *a: (_ for _ in ()).throw(ota.OtaError("unauthorized", "other key")))
+    assert cli.main(["adopt", str(device_file)]) == 1
+    assert "error: other key (--key)" in capsys.readouterr().err
+
+
 # ---------- logs ----------
 
 def test_logs_follow_the_router_and_stop_on_ctrl_c(device_file, monkeypatch, capsys):

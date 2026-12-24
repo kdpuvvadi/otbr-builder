@@ -260,6 +260,51 @@ def fetch_router_log(url, key, since=0, timeout=5):
         raise OtaError("offline", f"router unreachable ({getattr(exc, 'reason', exc)})")
 
 
+# ---------- keys ----------
+
+def set_key(target, new_key, current_key="", timeout=10):
+    """POST /ota/key: store ``new_key`` on the router (authorised with ``current_key`` once it has one)."""
+    req = urllib.request.Request(f"{target}/ota/key", data=new_key.encode(), method="POST",
+                                 headers={**auth_headers(current_key), "Content-Type": "text/plain"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise OtaError("unsupported", "the router firmware cannot store a key; install a current build once")
+        if exc.code == 401:
+            raise OtaError("unauthorized", "the router is locked with another key; pass that key to replace it")
+        if exc.code == 409:
+            raise OtaError("http", "the router's key is compiled into its firmware; install a build with the new "
+                                   "ota.key instead (flash --ota --key <old key>)")
+        raise OtaError("http", f"router answered HTTP {exc.code}: {exc.read().decode(errors='replace')}")
+    except urllib.error.URLError as exc:
+        raise OtaError("offline", f"router unreachable ({exc.reason})")
+
+
+def adopt(target, key, current_key=""):
+    """Lock an open router with ``key`` (or move a locked one from ``current_key`` to it). Returns a message.
+
+    Raises OtaError when the router is unreachable, too old, or locked with a key the caller does not have.
+    """
+    if not KEY_RE.match(key or ""):
+        raise OtaError("http", "the OTA key is invalid (32 to 128 letters, digits, '-' and '_')")
+    try:
+        status = fetch_ota_status(target)
+    except Exception as exc:  # noqa: BLE001 - reported as one line
+        raise OtaError("offline", f"router unreachable ({getattr(exc, 'reason', exc)})")
+    if "locked" not in status:
+        raise OtaError("unsupported", "the router firmware cannot store a key; install a current build once")
+    if status["locked"] and probe_upload(target, key) != "unauthorized":
+        return "the router already uses this key"
+    if status["locked"] and not current_key:
+        raise OtaError("unauthorized", "the router is locked with another key; pass that key to replace it")
+    set_key(target, key, current_key if status["locked"] else "")
+    if probe_upload(target, key) == "unauthorized":
+        raise OtaError("http", "the router did not accept the new key")
+    return "the router now needs the key from ota.key"
+
+
 def follow_log(url, key, write, note, poll_s=1.0, sleep=time.sleep):
     """Pass the router's live log to ``write`` (text chunks) for as long as the caller lets it run.
 

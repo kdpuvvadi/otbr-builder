@@ -16,6 +16,7 @@ class FakeRouter:
     def __init__(self, upload=True, status=None, locked=True):
         self.upload = upload  # False: older firmware without /ota/upload
         self.locked = locked  # False: open firmware that takes requests without a key
+        self.key = KEY
         self.headers_seen = []
         self.status = status or {"state": "idle", "version": "2026.12.5-v6.1.1", "partition": "ota_0"}
         self.received = b""
@@ -36,11 +37,11 @@ class FakeRouter:
 
             def _authorized(self):
                 router.headers_seen.append(self.headers.get("Authorization"))
-                return not router.locked or self.headers.get("Authorization") == f"Bearer {KEY}"
+                return not router.locked or self.headers.get("Authorization") == f"Bearer {router.key}"
 
             def do_GET(self):
                 if self.path == "/ota/status":
-                    self._reply(200, json.dumps(router.status).encode())
+                    self._reply(200, json.dumps({**router.status, "locked": router.locked}).encode())
                 elif self.path == "/ota/log":
                     self._reply(200, b"\x1b[0;32mI (1) ota: hello\x1b[0m\n\nE (2) ota: boom\n")
                 elif self.path.startswith("/log"):
@@ -60,6 +61,11 @@ class FakeRouter:
                         return self._reply(411)
                     router.received = body
                     self._reply(200, b"stored")
+                elif self.path == "/ota/key":
+                    if not self._authorized():
+                        return self._reply(401)
+                    router.key, router.locked = body.decode(), True
+                    self._reply(200, json.dumps(router.status).encode())
                 elif self.path == "/ota/update":
                     if not self._authorized():
                         return self._reply(401)
@@ -244,6 +250,32 @@ def test_locked_router_without_a_key_asks_for_one(router, tmp_path):
     with pytest.raises(ota.OtaError) as log:
         ota.fetch_router_log(router.url, "")
     assert "ota.key" in str(log.value)
+
+
+def test_adopt_locks_an_open_router_and_rotates_a_key():
+    router = FakeRouter(locked=False)
+    new = "n" * 40
+    try:
+        assert ota.adopt(router.url, KEY) == "the router now needs the key from ota.key"
+        assert router.locked and router.key == KEY
+        assert ota.adopt(router.url, KEY) == "the router already uses this key"
+        with pytest.raises(ota.OtaError) as other:
+            ota.adopt(router.url, new)
+        assert other.value.kind == "unauthorized"
+        assert ota.adopt(router.url, new, current_key=KEY).startswith("the router now needs")
+        assert router.key == new
+        with pytest.raises(ota.OtaError) as bad:
+            ota.adopt(router.url, "short")
+        assert "invalid" in str(bad.value)
+    finally:
+        router.close()
+
+
+def test_adopt_needs_firmware_that_reports_locked(router, monkeypatch):
+    monkeypatch.setattr(ota, "fetch_ota_status", lambda _url: {"state": "idle"})
+    with pytest.raises(ota.OtaError) as old:
+        ota.adopt(router.url, KEY)
+    assert old.value.kind == "unsupported"
 
 
 def test_install_cannot_start_when_the_router_does_not_accept_the_upload(router, tmp_path):
