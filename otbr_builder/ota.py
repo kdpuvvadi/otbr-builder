@@ -153,6 +153,66 @@ def follow_step(push, status, text, changed, log, now=None):
     return outcome, want_router_log
 
 
+def install(target, key, image, version, log, poll_s=2.0, sleep=time.sleep):
+    """Upload an image to a router and follow the update to its end, without any dashboard state.
+
+    ``image`` is the path of the OTA image, ``version`` the firmware version it carries. Progress goes to ``log``
+    (one line at a time). Returns the line that ends the update: 'Done: ...' on success, otherwise 'Failed: ...'
+    or what the router did instead. Raises OtaError when the router cannot take the upload at all.
+    """
+    probe = probe_upload(target, key)
+    if probe == "unauthorized":
+        raise OtaError("unauthorized", "router refused the OTA key (HTTP 401): it runs firmware built with a "
+                                       "different key. Install once with the old key (--key), or over USB")
+    if probe.startswith("unreachable"):
+        raise OtaError("offline", f"border router {probe}")
+    if probe == "download":
+        raise OtaError("unsupported", "the router firmware has no /ota/upload; install this build once over USB")
+    try:
+        started_on = (fetch_ota_status(target) or {}).get("partition")
+    except Exception:  # noqa: BLE001 - only used to tell whether the router booted another partition later
+        started_on = None
+    push = {"started": time.monotonic(), "version": version, "partition": started_on, "downloading": True}
+    log(f"Uploading {image.stat().st_size} bytes to {target}/ota/upload")
+    try:
+        code, text = upload_image(target, key, image, log)
+    except Exception as exc:  # noqa: BLE001 - network failures end the update
+        return f"Failed: upload broke off ({getattr(exc, 'reason', exc)}); the router keeps its current firmware"
+    log(f"router answered HTTP {code}: {text}")
+    if code != 200:
+        _append_router_log(target, log)
+        return f"Failed: router rejected the image with HTTP {code}; it keeps its current firmware"
+    log("Router stored the update and reboots into it")
+    last = None
+    while True:
+        try:
+            status, error = fetch_ota_status(target), None
+        except Exception as exc:  # noqa: BLE001 - any failure means unreachable, as while the router reboots
+            status, error = None, getattr(exc, "reason", None) or str(exc)
+        text = describe(status, error)
+        outcome, want_router_log = follow_step(push, status, text, text != last, log)
+        last = text
+        if want_router_log:
+            _append_router_log(target, log)
+        if outcome:
+            return outcome
+        sleep(poll_s)
+
+
+def _append_router_log(target, log):
+    try:
+        lines = fetch_ota_log(target)
+    except Exception as exc:  # noqa: BLE001 - best effort diagnostics
+        log(f"could not fetch the router log: {exc}")
+        return
+    if lines is None:
+        log("router firmware has no /ota/log yet; connect USB serial for details")
+        return
+    log("router OTA log:")
+    for line in lines:
+        log(f"  | {line}")
+
+
 # ---------- logs ----------
 
 def fetch_ota_log(url, timeout=4):
@@ -187,3 +247,35 @@ def fetch_router_log(url, key, since=0, timeout=5):
         raise OtaError("http", f"router answered HTTP {exc.code}")
     except Exception as exc:  # noqa: BLE001 - shown while the caller keeps retrying
         raise OtaError("offline", f"router unreachable ({getattr(exc, 'reason', exc)})")
+
+
+def follow_log(url, key, write, note, poll_s=1.0, sleep=time.sleep):
+    """Pass the router's live log to ``write`` (text chunks) for as long as the caller lets it run.
+
+    ``note`` gets messages about the connection. Raises OtaError when retrying cannot help (the firmware has no
+    live log, or the OTA key is wrong); an unreachable router is retried.
+    """
+    since, offline = 0, False
+    while True:
+        try:
+            chunk = fetch_router_log(url, key, since)
+        except OtaError as exc:
+            if exc.kind != "offline":
+                raise
+            if not offline:
+                note(f"{exc}; retrying")
+                offline = True
+            sleep(poll_s * 2)
+            continue
+        if offline:
+            note("router is reachable again")
+            offline = False
+        if since > chunk["next"]:
+            note("router restarted")
+        elif 0 < since < chunk["start"]:
+            note("some log lines were dropped")
+        if chunk["text"]:
+            write(chunk["text"])
+        since = chunk["next"]
+        sleep(poll_s)
+
