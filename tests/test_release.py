@@ -1,0 +1,48 @@
+import json
+
+from otbr_builder import config, release
+
+
+def test_list_prints_every_board(capsys):
+    assert release.main(["--list"]) == 0
+    assert json.loads(capsys.readouterr().out) == ["esp-thread-br-v1.2", "esp32s3-devkitc+esp32h2-devkitm"]
+
+
+def test_names_for_files_and_web_tools():
+    assert release.slug("esp32s3-devkitc+esp32h2-devkitm") == "esp32s3-devkitc-esp32h2-devkitm"
+    assert release.chip_family("esp32s3") == "ESP32-S3" and release.chip_family("esp32") == "ESP32"
+
+
+def test_generic_device_has_no_wifi_or_key_and_reports_the_softap_name():
+    device = release.generic_device("esp-thread-br-v1.2")
+    assert device.wifi_ssid == "" and device.ota_key == "" and device.improv
+    lines = config.host_sdkconfig(device)
+    assert "CONFIG_OPENTHREAD_BR_SOFTAP_SETUP=y" in lines and "CONFIG_OTBR_IMPROV=y" in lines
+    assert lines[-1] == 'CONFIG_OTBR_DEVICE_NAME=""'
+
+
+def test_package_merges_the_parts_and_writes_the_manifest(tmp_path):
+    build_dir, out = tmp_path / "build", tmp_path / "out"
+    build_dir.mkdir()
+    (build_dir / "flash_parts.json").write_text(json.dumps([{"path": "bootloader.bin", "offset": 0},
+                                                            {"path": "esp_ot_br.bin", "offset": 0x20000}]))
+    commands = []
+
+    class Done:
+        returncode = 0
+
+    def fake_run(command):
+        commands.append(command)
+        open(command[command.index("-o") + 1], "wb").write(b"image")
+        return Done()
+
+    device = release.generic_device("esp32s3-devkitc+esp32h2-devkitm")
+    info = release.package("esp32s3-devkitc+esp32h2-devkitm", device, build_dir, out, "2026.12.8", run=fake_run)
+    folder = out / "esp32s3-devkitc-esp32h2-devkitm"
+    assert info["file"] == "otbr-esp32s3-devkitc-esp32h2-devkitm-2026.12.8.bin" and info["size"] == 5
+    assert commands[0][commands[0].index("merge-bin") - 1] == "esp32s3"
+    assert commands[0][-4:] == ["0x0", str(build_dir / "bootloader.bin"), "0x20000", str(build_dir / "esp_ot_br.bin")]
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["version"] == "2026.12.8" and manifest["new_install_improv_wait_time"] == 15
+    assert manifest["builds"] == [{"chipFamily": "ESP32-S3", "parts": [{"path": info["file"], "offset": 0}]}]
+    assert json.loads((folder / "board.json").read_text())["sha256"] == info["sha256"]
