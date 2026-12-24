@@ -8,7 +8,7 @@ copyright: OTBR Builder
 
 theme:
   name: material
-  variant: classic
+  variant: modern
   logo: assets/logo.svg
   favicon: assets/favicon.svg
   icon:
