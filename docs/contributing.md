@@ -4,12 +4,13 @@
 
 | Path | |
 | --- | --- |
-| `builder/` | Dashboard (Flask), config schema and loader, wizard, firmware build (`firmware.py`), Dockerfile |
-| `builder/boards/` | Board presets |
-| `builder/chips.py` | Chip GPIO tables and ESP-IDF minimums |
-| `firmware/` | Pinned esp-thread-br version, patch, and ESP-IDF versions (`idf.yaml`) |
-| `components/otbr_ota/` | The router's OTA endpoint and live log |
+| `otbr_builder/` | The Python package: dashboard (Flask), config schema and loader, wizard, firmware build (`firmware.py`), `esp-otbr-builder` command (`cli.py`) |
+| `otbr_builder/boards/` | Board presets |
+| `otbr_builder/chips.py` | Chip GPIO tables and ESP-IDF minimums |
+| `otbr_builder/sources/` | Pinned esp-thread-br version and patch, ESP-IDF versions (`idf.yaml`), and the router's OTA component (`components/otbr_ota/`) |
 | `docs/` | This site |
+| `pyproject.toml` | The `esp-otbr-builder` package (version from `VERSION`) |
+| `Dockerfile` | The container image: the same package, plus the tools ESP-IDF needs |
 | `compose.yaml` | End-user deployment |
 | `deploy/compose.build.yaml` | Override to build the image from source |
 
@@ -17,12 +18,13 @@
 
 ```sh
 python3 -m venv .venv
-.venv/bin/pip install pyyaml jsonschema flask waitress zeroconf pytest
+.venv/bin/pip install -e . pytest
 .venv/bin/pytest
-OTBR_CONFIG=/tmp/cfg OTBR_DATA=/tmp/data .venv/bin/python -m builder.app   # http://localhost:8090
+.venv/bin/esp-otbr-builder dashboard /tmp/cfg --data /tmp/data   # http://localhost:8090
 ```
 
-Building firmware needs the container (ESP-IDF and its tools). To run a server from a checkout:
+Firmware builds run on Linux, macOS and Windows; the first one downloads ESP-IDF and its tools. To run a
+server from a checkout with the container:
 
 ```sh
 ./scripts/deploy_builder.sh --source    # OTBR_BUILDER_HOST=root@host
@@ -30,7 +32,7 @@ Building firmware needs the container (ESP-IDF and its tools). To run a server f
 
 ## Add a board
 
-Add `builder/boards/<id>.yaml` with `title`, `description`, `docs_url`, `host`, `rcp` and `uart`
+Add `otbr_builder/boards/<id>.yaml` with `title`, `description`, `docs_url`, `host`, `rcp` and `uart`
 (see the existing presets), and a page under `docs/boards/`.
 
 ## Docs
