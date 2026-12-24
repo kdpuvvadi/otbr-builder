@@ -1,0 +1,12 @@
+# Used by CI to check an installed package: esp-otbr-builder validate living-room.yaml
+otbr:
+  name: living-room
+  address: 10.20.30.170
+board: esp-thread-br-v1.2
+esp_idf:
+  version: recommended
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+ota:
+  key: !secret ota_key
