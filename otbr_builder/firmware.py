@@ -265,6 +265,18 @@ class Idf:
         # cmake and ninja are install-on-request on Linux; this is a no-op once present.
         self.idf_tools("install", "cmake", "ninja")
         self.activate()
+        # A kept Python environment (the image's /opt/esp volume) can drift from IDF's constraints, and idf.py
+        # then refuses to start. install-python-env reinstalls the packages within the constraints.
+        if not self.python_env_ok():
+            log(f"ESP-IDF {self.version}'s Python packages don't match its requirements; reinstalling them")
+            self.idf_tools("install-python-env")
+            if not self.python_env_ok():
+                self.idf_tools("install-python-env", "--reinstall")
+
+    def python_env_ok(self):
+        command = [self.python, self.path / "tools" / "idf_tools.py", "check-python-dependencies"]
+        return subprocess.run([str(c) for c in command], env=self.env, cwd=self.path,
+                              capture_output=True).returncode == 0
 
     def idf_tools(self, *args, capture_output=False):
         command = [sys.executable, self.path / "tools" / "idf_tools.py", *args]
