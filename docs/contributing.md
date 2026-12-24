@@ -4,7 +4,7 @@
 
 | Path | |
 | --- | --- |
-| `builder/` | Dashboard (Flask), config schema and loader, wizard, `build.sh`, Dockerfile |
+| `builder/` | Dashboard (Flask), config schema and loader, wizard, firmware build (`firmware.py`), Dockerfile |
 | `builder/boards/` | Board presets |
 | `builder/chips.py` | Chip GPIO tables and ESP-IDF minimums |
 | `firmware/` | Pinned esp-thread-br version, patch, and ESP-IDF versions (`idf.yaml`) |

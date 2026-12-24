@@ -517,7 +517,7 @@ def _digest(obj):
 
 
 def build_inputs(device, project_ver, etbr_ref, sources=""):
-    """Everything build.sh needs. Holds the Wi-Fi password: write it 0600 and delete after the build.
+    """Everything builder/firmware.py needs. Holds the Wi-Fi password: write it 0600 and delete after the build.
 
     sources: digest of the firmware sources (patch, components, build script). The fingerprint covers
     everything that changes the image except the version, so an unchanged config can reuse its last build.
