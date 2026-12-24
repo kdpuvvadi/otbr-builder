@@ -33,7 +33,7 @@ docker compose up -d
 
 Configs, secrets and builds are kept. Routers don't change until you install new firmware: after
 a builder update, every router running firmware from the previous release shows *update
-available*, and **Update** rebuilds its firmware with the new release and installs it over Wi-Fi.
+available*, and **Update** rebuilds its firmware with the new release and installs it over the network.
 
 ## Pin a version
 

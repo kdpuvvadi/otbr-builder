@@ -8,7 +8,7 @@ on it.
 - A Linux host with Docker and the Compose plugin, on the same LAN as your border routers. A
   small VM or LXC container is enough. ESP-IDF and its toolchains take several GB of disk.
 - A supported board, or an ESP32-S3 wired to an ESP32-H2, C6 or C5. See [Boards](../boards/index.md).
-- For the first install: a USB cable and Chrome or Edge. Later installs go over Wi-Fi.
+- For the first install: a USB cable and Chrome or Edge. Later installs go over the network.
 
 ## Run the builder
 
@@ -69,7 +69,7 @@ card turns green when the builder reaches the router's OTA endpoint on port 8081
 
 ## Next steps
 
-- [Install updates wirelessly](installing.md#wirelessly).
+- [Install updates over the network](installing.md#over-the-network).
 - [Tour the dashboard](dashboard.md): logs, build history, secrets.
 - [Add the router to Home Assistant](troubleshooting.md#home-assistant) with the built-in
   OpenThread Border Router integration.

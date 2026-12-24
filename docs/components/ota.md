@@ -1,7 +1,7 @@
 # ota
 
 `ota` configures the router's OTA endpoint: an HTTP server, separate from the border router web
-UI on port 80, that the builder uses for status, live logs and wireless installs.
+UI on port 80, that the builder uses for status, live logs and installs over the network.
 
 ```yaml
 ota:

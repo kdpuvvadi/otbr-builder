@@ -17,7 +17,7 @@ otbr:
 
 **address** (*Optional*, string)
 :   The router's IP address or hostname, optionally with `:port`, for example `192.168.1.50` or
-    `otbr-living.local:8081`. The builder uses it for status, logs and wireless installs. Without
+    `otbr-living.local:8081`. The builder uses it for status, logs and installs over the network. Without
     a port it uses [`ota.port`](ota.md). Leave it empty until the router is on your network.
 
 **comment** (*Optional*, string)

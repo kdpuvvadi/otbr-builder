@@ -17,7 +17,7 @@ wifi:            # optional: omit to start the setup access point
   ssid: !secret wifi_ssid
   password: !secret wifi_password
 
-ota:             # wireless updates
+ota:             # OTA updates
   key: !secret living_room_ota_key
 
 thread:          # optional
@@ -30,7 +30,7 @@ thread:          # optional
 | `board` | yes | [board](board.md) |
 | `esp_idf` | no | [esp_idf](esp_idf.md) |
 | `wifi` | no | [wifi](wifi.md) |
-| `ota` | for wireless installs | [ota](ota.md) |
+| `ota` | for installs over the network | [ota](ota.md) |
 | `thread` | no | [thread](thread.md) |
 
 Values can come from `secrets.yaml` with `!secret <name>`; see [Secrets](secrets.md).

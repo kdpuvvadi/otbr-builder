@@ -2,7 +2,7 @@
 
 Firmware built by OTBR Builder runs a small HTTP server on [`ota.port`](../components/ota.md)
 (8081 by default), next to the border router's own web UI and REST API on port 80. The builder
-uses it for status, live logs and wireless installs.
+uses it for status, live logs and installs over the network.
 
 Endpoints marked **key** need `Authorization: Bearer <ota key>`.
 

@@ -22,4 +22,4 @@ board: esp-thread-br-v1.2
 ## First install
 
 Connect the board's USB port to your computer and use **Install > Plug into this computer**. Later
-installs go over Wi-Fi.
+installs go over the network.
