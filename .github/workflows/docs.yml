@@ -1,6 +1,6 @@
 name: Docs
 
-# Versioned docs on GitHub Pages (gh-pages branch, managed by mike).
+# Versioned docs on GitHub Pages (gh-pages branch, managed by mike), built with Zensical.
 #   release: version <yyyy.mm> with alias latest (called from release.yml, or on a published release)
 #   main:    version dev, when docs change without a release
 on:
@@ -53,12 +53,9 @@ jobs:
             echo "title=dev (main)" >> "$GITHUB_OUTPUT"
           fi
       - name: Build (strict)
-        env:
-          NO_MKDOCS_2_WARNING: "1"
-        run: mkdocs build --strict
+        run: zensical build --clean --strict
       - name: Deploy with mike
         env:
-          NO_MKDOCS_2_WARNING: "1"
           DOCS: ${{ steps.target.outputs.docs }}
           TITLE: ${{ steps.target.outputs.title }}
           ALIAS: ${{ steps.target.outputs.alias }}

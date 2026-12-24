@@ -36,9 +36,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r docs/requirements.txt
       - name: Build (strict)
-        env:
-          NO_MKDOCS_2_WARNING: "1"
-        run: mkdocs build --strict
+        run: zensical build --clean --strict
 
   image:
     runs-on: ubuntu-latest
