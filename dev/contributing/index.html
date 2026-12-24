@@ -1464,6 +1464,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#testing-before-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Testing before a release
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#firmware-hosting-setup" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1582,6 +1593,17 @@
   
     <nav class="md-nav" aria-label="Releases">
       <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testing-before-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Testing before a release
+      </span>
+    </span>
+  </a>
+  
+</li>
         
           <li class="md-nav__item">
   <a href="#firmware-hosting-setup" class="md-nav__link">
@@ -1714,6 +1736,15 @@ the <code>.bin</code> files to the GitHub release and copies them to Cloudflare 
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>firmware/&lt;version&gt;/&lt;board&gt;/otbr-&lt;board&gt;-&lt;version&gt;.bin  merged image, flashed at offset 0
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>firmware/&lt;version&gt;/&lt;board&gt;/manifest.json               ESP Web Tools manifest
 </code></pre></div>
+<h3 id="testing-before-a-release">Testing before a release<a class="headerlink" href="#testing-before-a-release" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Docker:</strong> every push to <code>main</code> that changes the builder publishes
+  <code>ghcr.io/kdpuvvadi/otbr-builder:dev</code> (and <code>:dev-&lt;commit&gt;</code>), never <code>:latest</code>. Use <code>:dev</code> as the
+  image tag in <code>compose.yaml</code> to try it. Its version reads like <code>2026.12.7.dev12+gabc1234</code>.</li>
+<li><strong>Firmware images:</strong> run the <strong>Release images</strong> workflow by hand (Actions, Run workflow, pick a
+  branch). It replaces the dev images in R2 and the index's <code>dev</code> entry. The installer shows them
+  on the <code>dev</code> docs, or on any version of the page with <code>?dev</code> in the URL.</li>
+</ul>
 <h3 id="firmware-hosting-setup">Firmware hosting setup<a class="headerlink" href="#firmware-hosting-setup" title="Permanent link">&para;</a></h3>
 <p>Done once, for the <code>publish</code> job in <code>release.yml</code>:</p>
 <ol>
