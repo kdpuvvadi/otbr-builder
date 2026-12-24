@@ -1,6 +1,7 @@
 name: Docker
 
 # Builds the builder image and pushes ghcr.io/<owner>/otbr-builder:<version>, :<yyyy.mm> and :latest.
+# Pushes to main that change the builder push :dev and :dev-<sha> instead, never :latest.
 on:
   workflow_call:
     inputs:
@@ -9,6 +10,9 @@ on:
         required: true
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths: [otbr_builder/**, Dockerfile, pyproject.toml]
   workflow_dispatch:
     inputs:
       version:
@@ -33,12 +37,19 @@ jobs:
           version=${INPUT_VERSION:-${RELEASE_TAG#v}}
           version=${version:-$(tr -d '[:space:]' < VERSION)}
           image=ghcr.io/${GITHUB_REPOSITORY,,}
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # The builder reports this version in its logs and dashboard, so a dev image names its commit.
+            sha=${GITHUB_SHA::7}
+            version="$version.dev${GITHUB_RUN_NUMBER}+g$sha"
+            echo "$version" > VERSION
+            tags="$image:dev"$'\n'"$image:dev-$sha"
+          else
+            tags="$image:$version"$'\n'"$image:${version%.*}"$'\n'"$image:latest"
+          fi
           {
             echo "version=$version"
             echo "tags<<EOF"
-            echo "$image:$version"
-            echo "$image:${version%.*}"
-            echo "$image:latest"
+            echo "$tags"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v4
