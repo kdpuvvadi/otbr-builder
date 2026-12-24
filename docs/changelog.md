@@ -7,6 +7,8 @@ Releases are listed newest first. Full notes for each are on
 
 - **`ota.key` is optional.** Without it the router is open: it takes installs and log requests from
   anyone on the network, and `validate` warns about it. `/ota/status` reports `locked`.
+- **Adopt:** `esp-otbr-builder adopt <config>`, or **Adopt** in the dashboard's discovery list,
+  locks an open router with the config's `ota.key`. The router stores the key in NVS.
 
 ## 2026.12.7
 

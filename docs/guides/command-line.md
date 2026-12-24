@@ -111,6 +111,19 @@ Follows the router's live log with the config's OTA key, and reconnects when the
 Lines are coloured by log level; `--no-color` (or the `NO_COLOR` variable) turns that off. Press
 Ctrl-C to stop. `--baud` sets the serial speed (default `115200`).
 
+### `adopt`
+
+```sh
+esp-otbr-builder adopt living-room.yaml
+esp-otbr-builder adopt living-room.yaml --key OLD_KEY   # replace a key the router already uses
+```
+
+Locks a router that runs without an OTA key, for example one flashed from the browser, with the
+config's `ota.key`. From then on installs and logs need that key. The config needs `otbr.address`
+and `ota.key` (keep the key in `secrets.yaml`). If the router already uses the same key, nothing
+changes. If it uses another key, pass that one with `--key`. Routers built with a key compiled in
+change keys by installing a build with the new key instead: `flash --ota --key OLD_KEY`.
+
 ### `dashboard`
 
 ```sh

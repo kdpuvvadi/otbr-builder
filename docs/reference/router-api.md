@@ -14,6 +14,8 @@ without [`ota.key`](../components/ota.md) and no key set since). Open routers ta
 | `POST` | `/ota/update` | key | Download an OTA image from a URL |
 | `GET` | `/ota/log` | | Recent OTA log lines |
 | `GET` | `/log?since=N` | key | Live device log |
+| `POST` | `/ota/key` | key | Set the OTA key (request body) |
+| `DELETE` | `/ota/key` | key | Remove the OTA key; the router is open again |
 
 ## GET /ota/status
 
@@ -66,6 +68,20 @@ curl -H "Authorization: Bearer $KEY" --data-binary @ota_with_rcp_image http://<r
 
 The body is an `http://` or `https://` URL; the router downloads the image from it. Older
 builders used this; current ones use `/ota/upload`.
+
+## POST /ota/key
+
+The body is the new key: 32 to 128 characters of `A-Z a-z 0-9 _ -`. An open router takes it
+without a key, which is how [`adopt`](../guides/command-line.md#adopt) locks one; after that,
+changing it needs the current key. The router keeps only the key's SHA-256, in NVS, so it survives
+reboots and installs of open images. `DELETE /ota/key` with the current key removes it.
+
+Firmware built with [`ota.key`](../components/ota.md) has the key compiled in and answers both
+with `409`; install a build with the new key instead.
+
+```sh
+curl --data "$NEW_KEY" http://<router>:8081/ota/key
+```
 
 ## GET /log
 
