@@ -125,3 +125,11 @@ def test_reusable_build_needs_the_same_inputs_and_an_image(tmp_path, device, mon
     assert build.reusable_build(tmp_path, device)["id"] == "20261201-000000"
     monkeypatch.setattr(build, "VERSION", "2099.01.1")  # another builder release: never reuse
     assert build.reusable_build(tmp_path, device) is None
+
+
+def test_two_builds_in_the_same_second_get_different_ids(tmp_path, device):
+    first = build.prepare_build(tmp_path, device, "download")
+    second = build.prepare_build(tmp_path, device, "download")
+    assert first["id"] != second["id"] and second["id"] > first["id"]
+    assert build.valid_id(second["id"])
+

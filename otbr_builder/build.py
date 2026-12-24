@@ -12,7 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import config, paths
@@ -134,7 +134,10 @@ def reusable_build(root, device):
 
 def prepare_build(root, device, mode, rebuild_rcp=False, clean=False):
     """Create the directory of a new build, with its inputs and a 'running' meta.json. Returns the meta."""
-    build_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now()
+    while (Path(root) / stamp.strftime("%Y%m%d-%H%M%S")).exists():  # two builds within a second
+        stamp += timedelta(seconds=1)
+    build_id = stamp.strftime("%Y%m%d-%H%M%S")
     out = Path(root) / build_id
     out.mkdir(parents=True)
     version = f"{VERSION}-{device.idf_version}"
