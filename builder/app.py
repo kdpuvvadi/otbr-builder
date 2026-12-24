@@ -1,50 +1,45 @@
 """ESPHome-style dashboard: devices are YAML files in /config; build, install (OTA / USB / download) and monitor them."""
 
-import hashlib
-import http.client
 import json
 import os
-import re
 import secrets as pysecrets
 import shutil
-import subprocess
 import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 from waitress import serve
 
 from . import boards as board_presets
+from . import build as build_mod
 from . import chips as chip_db
-from . import config, idf_releases, migrate, store, updates, wizard
-from .paths import DATA, PACKAGE, REPO, VERSION
+from . import config, idf_releases, migrate, ota, store, updates, wizard
+from .build import (BUILD_INPUTS_FILE, BUILD_KEY_FILE, FLASH_PARTS_FILE, OTA_IMAGE, PUSH_LOG_FILE, latest_deployed,
+                    now_iso)
+from .ota import DEFAULT_OTA_PORT, KEY_RE, describe, fetch_ota_status, normalize_url
+from . import paths
+from .paths import VERSION
 
-BUILDS = DATA / "builds"
-ACTIVE_PUSH_FILE = DATA / "active_pushes.json"
-DEFAULT_OTA_PORT = 8081
+BUILDS = paths.DATA / "builds"
+ACTIVE_PUSH_FILE = paths.DATA / "active_pushes.json"
 MESHCOP_SERVICE = "_meshcop._udp.local."
 MDNS_HOSTNAME = "esp-ot-br.local."
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "").rstrip("/")
-BUILD_SH = os.environ.get("OTBR_BUILD_SH", str(PACKAGE / "build.sh"))
 POLL_INTERVAL_S = 3
 MAX_EVENTS = 50
-PUSH_TIMEOUT_S = 15 * 60
-UPLOAD_TIMEOUT_S = 90
-BUILD_ID_RE = re.compile(r"^\d{8}-\d{6}$")
-KEY_RE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
-ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
-OTA_IMAGE = "ota_with_rcp_image"
 STATIC_FILES = {OTA_IMAGE, "sdkconfig", "build.log", "build_inputs.json"}
-FLASH_PARTS_FILE = "flash_parts.json"
-BUILD_KEY_FILE = "ota_token"
-BUILD_INPUTS_FILE = "inputs.json"  # holds the Wi-Fi password; only present while the build runs
-PUSH_LOG_FILE = "push.log"
 CHIP_FAMILY = {"esp32s3": "ESP32-S3"}
+
+
+@paths.on_configure
+def _paths_changed():
+    global BUILDS, ACTIVE_PUSH_FILE
+    BUILDS = paths.DATA / "builds"
+    ACTIVE_PUSH_FILE = paths.DATA / "active_pushes.json"
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 build_lock = threading.Lock()
@@ -55,26 +50,6 @@ routers = {}
 active_pushes = {}
 router_log_requests = []  # (device, build_id)
 current_build = {}  # {"device", "id"} while a build runs
-
-
-def now_iso():
-    return datetime.now().isoformat(timespec="seconds")
-
-
-def key_sha256(key):
-    return hashlib.sha256(key.encode()).hexdigest()
-
-
-def normalize_url(address):
-    """'10.20.30.170', 'host:port' or 'http://host:port' -> 'http://host:port' ('' if blank)."""
-    value = (address or "").strip().rstrip("/")
-    if not value:
-        return ""
-    parsed = urlparse(value if "://" in value else f"http://{value}")
-    if parsed.scheme != "http" or not parsed.hostname or parsed.path:
-        raise ValueError("expected an IP address or hostname, optionally with :port")
-    host = f"[{parsed.hostname}]" if ":" in parsed.hostname else parsed.hostname
-    return f"http://{host}:{parsed.port or DEFAULT_OTA_PORT}"
 
 
 # ---------- devices ----------
@@ -137,33 +112,30 @@ def device_builds_dir(name):
 
 
 def build_dir(name, build_id):
-    if not BUILD_ID_RE.match(build_id or ""):
+    path = build_mod.build_path(device_builds_dir(name), build_id)
+    if path is None:
         abort(404)
-    return device_builds_dir(name) / build_id
+    return path
 
 
 def load_meta(name, build_id):
-    path = build_dir(name, build_id) / "meta.json"
-    if not path.exists():
+    meta = build_mod.load_meta(device_builds_dir(name), build_id)
+    if meta is None:
         abort(404)
-    return json.loads(path.read_text())
+    return meta
 
 
 def save_meta(meta):
-    path = BUILDS / meta["device"] / meta["id"] / "meta.json"
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(meta, indent=2))
-    tmp.replace(path)
+    build_mod.save_meta(BUILDS / meta["device"], meta)
 
 
 def all_builds(name):
-    metas = [json.loads(p.read_text()) for p in device_builds_dir(name).glob("*/meta.json")]
-    return sorted(metas, key=lambda m: m["id"], reverse=True)
+    return build_mod.all_builds(device_builds_dir(name))
 
 
 def flash_parts(name, build_id):
-    path = build_dir(name, build_id) / FLASH_PARTS_FILE
-    return json.loads(path.read_text()) if path.exists() else []
+    build_dir(name, build_id)  # validates the id
+    return build_mod.flash_parts(device_builds_dir(name), build_id)
 
 
 def build_json(meta):
@@ -172,50 +144,19 @@ def build_json(meta):
             "has_push_log": (out / PUSH_LOG_FILE).exists()}
 
 
-def sources_digest():
-    """Digest of everything in the repo that goes into the firmware besides the device config."""
-    h = hashlib.sha256(VERSION.encode())
-    paths = [REPO / "firmware" / "esp-thread-br.ref", REPO / "firmware" / "esp-thread-br.patch", Path(BUILD_SH)]
-    paths += sorted(p for p in (REPO / "components").rglob("*") if p.is_file())
-    for path in paths:
-        h.update(str(path.relative_to(REPO) if path.is_relative_to(REPO) else path.name).encode())
-        h.update(path.read_bytes())
-    return h.hexdigest()
-
-
 def device_inputs(device, version=""):
-    etbr_ref = (REPO / "firmware" / "esp-thread-br.ref").read_text().strip()
-    return config.build_inputs(device, version, etbr_ref, sources_digest())
+    return build_mod.device_inputs(device, version)
 
 
 def reusable_build(device):
-    """Latest successful build made from exactly this config and these sources, if its image is still there."""
-    fingerprint = device_inputs(device)["fingerprint"]
-    for meta in all_builds(device.name):
-        if meta["status"] == "success":
-            if meta.get("fingerprint") == fingerprint and (build_dir(device.name, meta["id"]) / OTA_IMAGE).exists():
-                return meta
-            return None
-    return None
-
-
-def latest_deployed(builds):
-    """The build most recently installed on the router (mark_deployed time), or None."""
-    return max((b for b in builds if b.get("deployed")), key=lambda b: b["deployed"], default=None)
+    return build_mod.reusable_build(device_builds_dir(device.name), device)
 
 
 def prune_builds(name):
     """Keep the newest build, the newest successful one and the one last installed (plus any being built or pushed)."""
-    builds = all_builds(name)
-    keep = {b["id"] for b in builds[:1]}
-    keep |= {next((b["id"] for b in builds if b["status"] == "success"), None)}
-    keep |= {(latest_deployed(builds) or {}).get("id")}
-    keep |= {b["id"] for b in builds if b["status"] == "running"}
     with state_lock:
-        keep |= {p["build_id"] for p in active_pushes.values() if p.get("device") == name}
-    for meta in builds:
-        if meta["id"] not in keep:
-            shutil.rmtree(build_dir(name, meta["id"]), ignore_errors=True)
+        protected = {p["build_id"] for p in active_pushes.values() if p.get("device") == name}
+    build_mod.prune_builds(device_builds_dir(name), protected)
 
 
 def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
@@ -223,26 +164,9 @@ def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
     if not build_lock.acquire(blocking=False):
         raise RuntimeError("a build is already running")
     try:
-        build_id = datetime.now().strftime("%Y%m%d-%H%M%S")
-        out = device_builds_dir(device.name) / build_id
-        out.mkdir(parents=True)
-        version = f"{VERSION}-{device.idf_version}"
-        inputs = device_inputs(device, version)
-        for name, content in ((BUILD_INPUTS_FILE, json.dumps(inputs)), (BUILD_KEY_FILE, device.ota_key)):
-            path = out / name
-            path.touch(mode=0o600)
-            path.write_text(content)
-        (out / "build_inputs.json").write_text(json.dumps(config.redacted_inputs(inputs), indent=2))
-        meta = {
-            "id": build_id, "device": device.name, "version": version, "idf_version": device.idf_version,
-            "board": device.board.id, "board_title": device.board.title, "host_chip": device.board.host_chip,
-            "rcp_chip": device.board.rcp_chip, "wifi": device.wifi_ssid or "SoftAP setup",
-            "key_sha256": key_sha256(device.ota_key), "fingerprint": inputs["fingerprint"],
-            "rebuild_rcp": rebuild_rcp, "clean": clean,
-            "mode": mode, "status": "running", "started": now_iso(),
-        }
-        save_meta(meta)
-        current_build.update(device=device.name, id=build_id)
+        root = device_builds_dir(device.name)
+        meta = build_mod.prepare_build(root, device, mode, rebuild_rcp, clean)
+        current_build.update(device=device.name, id=meta["id"])
     except Exception:
         build_lock.release()
         raise
@@ -251,24 +175,9 @@ def start_build(device, mode, rebuild_rcp=False, clean=False, push_key=None):
 
 
 def run_build(meta, mode, push_key):
-    out = BUILDS / meta["device"] / meta["id"]
     try:
-        with open(out / "build.log", "wb") as log:
-            proc = subprocess.run(
-                [BUILD_SH, str(out / BUILD_INPUTS_FILE), str(out), "1" if meta["rebuild_rcp"] else "0",
-                 "1" if meta["clean"] else "0"], stdout=log, stderr=subprocess.STDOUT, check=False)
-        image = out / OTA_IMAGE
-        if proc.returncode == 0 and image.exists():
-            meta.update(status="success", size=image.stat().st_size)
-        else:
-            meta.update(status="failed", error=f"build.sh exited with {proc.returncode}")
-    except Exception as exc:  # noqa: BLE001 - surfaced in the UI
-        meta.update(status="failed", error=str(exc))
+        build_mod.run_build(device_builds_dir(meta["device"]), meta)
     finally:
-        (out / BUILD_KEY_FILE).unlink(missing_ok=True)
-        (out / BUILD_INPUTS_FILE).unlink(missing_ok=True)
-        meta["finished"] = now_iso()
-        save_meta(meta)
         current_build.clear()
         build_lock.release()
     try:
@@ -283,7 +192,6 @@ def run_build(meta, mode, push_key):
             start_push(device, meta, push_key)
         except Exception as exc:  # noqa: BLE001 - reported in the push log
             push_log(meta, f"== Not installed: {exc}")
-
 
 # ---------- pushes ----------
 
@@ -316,17 +224,8 @@ def finish_push(name, text):
     push_log({"device": name, "id": push["build_id"]}, f"== {text}")
     add_event(name, f"OTA update {push['version']}: {text}")
     if text.startswith("Done"):
-        mark_deployed(name, push["build_id"])
+        build_mod.mark_deployed(device_builds_dir(name), push["build_id"])
     save_active_pushes()
-
-
-def mark_deployed(name, build_id):
-    try:
-        meta = load_meta(name, build_id)
-        meta["deployed"] = now_iso()
-        save_meta(meta)
-    except Exception:  # noqa: BLE001 - bookkeeping only
-        pass
 
 
 def follow_push(name, status, text, changed):
@@ -335,28 +234,11 @@ def follow_push(name, status, text, changed):
     if not push:
         return
     meta = {"device": name, "id": push["build_id"]}
-    if changed:
-        push_log(meta, f"router: {text}")
-    if status is None:
-        push["went_offline"] = True
-    elif status["state"] in ("downloading", "receiving", "rebooting"):
-        push["downloading"] = True
-    elif status["state"] == "failed" and push.get("downloading"):
+    outcome, want_router_log = ota.follow_step(push, status, text, changed, lambda line: push_log(meta, line))
+    if want_router_log:
         router_log_requests.append((name, push["build_id"]))
-        finish_push(name, f"Failed: router reported {status['error'] or 'an error'}; it keeps running {status['version']}")
-    elif push.get("went_offline") and status["state"] == "idle":
-        started_on = push.get("partition")
-        if status["version"] == push["version"] or (started_on and status["partition"] != started_on):
-            if not status["pending_verify"]:
-                finish_push(name, f"Done: router runs {status['version']} (compiled {status['built']}) on "
-                                  f"{status['partition']}, marked valid")
-            elif changed:
-                push_log(meta, "New firmware booted; waiting until it is marked valid")
-        else:
-            finish_push(name, f"Router came back on {status['version']} ({status['partition']}): the new image did "
-                              "not stay (rolled back or not applied)")
-    if name in active_pushes and time.monotonic() - push["started"] > PUSH_TIMEOUT_S:
-        finish_push(name, f"Gave up after {PUSH_TIMEOUT_S // 60} min without an outcome")
+    if outcome:
+        finish_push(name, outcome)
 
 
 def start_push(device, meta, key_override=None, image_base=None):
@@ -387,7 +269,7 @@ def start_push(device, meta, key_override=None, image_base=None):
         push_log(meta, f"== Not installed: {message}")
         raise RuntimeError(message)
 
-    probe = probe_upload(target, key)
+    probe = ota.probe_upload(target, key)
     if probe == "unauthorized":
         abort_push("router refused the OTA key (HTTP 401): it runs firmware built with a different key. "
                    "Install once with the old key, or install over USB")
@@ -400,7 +282,7 @@ def start_push(device, meta, key_override=None, image_base=None):
         with state_lock:
             active_pushes[name].update(uploading=True, downloading=True)
         push_log(meta, f"Uploading {image.stat().st_size} bytes to {target}/ota/upload")
-        threading.Thread(target=upload_image, args=(meta, target, key, image), daemon=True).start()
+        threading.Thread(target=upload_task, args=(meta, target, key, image), daemon=True).start()
         return {"mode": "upload"}
 
     base = (image_base or PUBLIC_URL).rstrip("/")
@@ -409,13 +291,8 @@ def start_push(device, meta, key_override=None, image_base=None):
         abort_push("set PUBLIC_URL to this builder's LAN address so the router can download the image")
     image_url = f"{base}/images/{name}/{meta['id']}/{OTA_IMAGE}"
     push_log(meta, f"POST {target}/ota/update with image URL {image_url}")
-    req = urllib.request.Request(f"{target}/ota/update", data=image_url.encode(), method="POST",
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "text/plain"})
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            code, text = resp.status, resp.read().decode()
-    except urllib.error.HTTPError as exc:
-        code, text = exc.code, exc.read().decode()
+        code, text = ota.request_update(target, key, image_url)
     except urllib.error.URLError as exc:
         abort_push(f"border router unreachable: {exc.reason}")
     push_log(meta, f"router answered HTTP {code}: {text}")
@@ -425,50 +302,17 @@ def start_push(device, meta, key_override=None, image_base=None):
     return {"mode": "download"}
 
 
-def probe_upload(target, key):
-    """An empty POST tells firmware with /ota/upload (411) apart from older firmware (404)."""
-    req = urllib.request.Request(f"{target}/ota/upload", data=b"", method="POST",
-                                 headers={"Authorization": f"Bearer {key}"})
-    try:
-        with urllib.request.urlopen(req, timeout=10):
-            return "upload"
-    except urllib.error.HTTPError as exc:
-        return {401: "unauthorized", 404: "download"}.get(exc.code, "upload")
-    except urllib.error.URLError as exc:
-        return f"unreachable: {exc.reason}"
-
-
-def upload_image(meta, target, key, path):
-    """Stream the OTA image to the router's /ota/upload, logging how much it has taken."""
+def upload_task(meta, target, key, path):
+    """Thread body: stream the OTA image to the router, then record how it went."""
     name = meta["device"]
-    size = path.stat().st_size
-    url = urlparse(target)
-    conn = http.client.HTTPConnection(url.hostname, url.port or 80, timeout=UPLOAD_TIMEOUT_S)
     try:
-        conn.putrequest("POST", "/ota/upload")
-        conn.putheader("Authorization", f"Bearer {key}")
-        conn.putheader("Content-Type", "application/octet-stream")
-        conn.putheader("Content-Length", str(size))
-        conn.endheaders()
-        sent, next_mark, started = 0, 10, time.monotonic()
-        with open(path, "rb") as f:
-            while chunk := f.read(16 * 1024):
-                conn.send(chunk)
-                sent += len(chunk)
-                while sent * 100 >= next_mark * size and next_mark <= 100:
-                    push_log(meta, f"sent {next_mark}% ({sent} bytes, {time.monotonic() - started:.0f}s)")
-                    next_mark += 10
-        push_log(meta, "Image sent; waiting for the router to verify and store it")
-        resp = conn.getresponse()
-        code, text = resp.status, resp.read().decode(errors="replace")
+        code, text = ota.upload_image(target, key, path, lambda line: push_log(meta, line))
     except Exception as exc:  # noqa: BLE001 - reported in the push log
         with state_lock:
             if active_pushes.get(name, {}).get("build_id") == meta["id"]:
                 router_log_requests.append((name, meta["id"]))
                 finish_push(name, f"Failed: upload broke off ({exc}); the router keeps its current firmware")
         return
-    finally:
-        conn.close()
     push_log(meta, f"router answered HTTP {code}: {text}")
     with state_lock:
         push = active_pushes.get(name)
@@ -487,39 +331,21 @@ def append_router_log(url, name, build_id):
     """Copy the router's own OTA log (GET /ota/log) into the push log."""
     meta = {"device": name, "id": build_id}
     try:
-        with urllib.request.urlopen(f"{url}/ota/log", timeout=4) as resp:
-            text = resp.read().decode(errors="replace")
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            push_log(meta, "router firmware has no /ota/log yet; connect USB serial for details")
+        lines = ota.fetch_ota_log(url)
+    except urllib.error.HTTPError:
         return
     except Exception as exc:  # noqa: BLE001 - best effort diagnostics
         push_log(meta, f"could not fetch the router log: {exc}")
         return
+    if lines is None:
+        push_log(meta, "router firmware has no /ota/log yet; connect USB serial for details")
+        return
     push_log(meta, "router OTA log:")
-    for line in ANSI_RE.sub("", text).splitlines():
-        if line.strip():
-            push_log(meta, f"  | {line}")
+    for line in lines:
+        push_log(meta, f"  | {line}")
 
 
 # ---------- router polling ----------
-
-def fetch_ota_status(base_url, timeout=4):
-    with urllib.request.urlopen(f"{base_url}/ota/status", timeout=timeout) as resp:
-        return json.loads(resp.read())
-
-
-def describe(status, error):
-    if status is None:
-        return f"unreachable ({error})"
-    text = f"{status['state']} - {status['version']} on {status['partition']}"
-    if status.get("pending_verify"):
-        text += " (pending verify)"
-    if status.get("error"):
-        text += f" error={status['error']}"
-    return text
-
-
 def config_address(name):
     """otbr.address straight from the YAML, so routers are monitored even while the config has errors."""
     device = cached_device(name)
@@ -776,22 +602,13 @@ def device_log(name):
     with state_lock:
         if active_pushes.get(name, {}).get("uploading"):
             return jsonify(text="", next=since, busy=True)
-    req = urllib.request.Request(f"{url}/log?since={since}", headers={"Authorization": f"Bearer {device.ota_key}"})
     try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            text = resp.read().decode(errors="replace")
-            nxt = int(resp.headers.get("X-Log-Next", since))
-            start = int(resp.headers.get("X-Log-Start", 0))
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            return jsonify(error="the router firmware has no live log yet; install a current build once",
-                           unsupported=True), 200
-        if exc.code == 401:
-            return jsonify(error="the router rejected the OTA key (it runs firmware built with another key)"), 200
-        return jsonify(error=f"router answered HTTP {exc.code}"), 200
-    except Exception as exc:  # noqa: BLE001 - shown in the log view while it keeps retrying
-        return jsonify(error=f"router unreachable ({getattr(exc, 'reason', exc)})", offline=True), 200
-    return jsonify(text=text, next=nxt, restarted=since > nxt, dropped=0 < since < start)
+        log = ota.fetch_router_log(url, device.ota_key, since)
+    except ota.OtaError as exc:
+        extra = {"unsupported": True} if exc.kind == "unsupported" else {"offline": True} if exc.kind == "offline" else {}
+        return jsonify(error=str(exc), **extra), 200
+    return jsonify(text=log["text"], next=log["next"], restarted=since > log["next"],
+                   dropped=0 < since < log["start"])
 
 
 @app.post("/api/devices/<name>/install")

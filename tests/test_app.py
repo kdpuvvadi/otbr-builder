@@ -4,6 +4,7 @@ import re
 import pytest
 
 from builder import app as app_mod
+from builder import build as build_mod
 from builder import idf_releases, migrate, paths, store
 
 
@@ -183,8 +184,8 @@ def test_builds_are_not_reused_across_builder_releases(client, monkeypatch):
     c.put("/api/secrets/x5_ota_key", json={"generate": True})
     c.post("/api/devices", json={"name": "x5"})
     _, device, _ = app_mod.load_device("x5")
-    monkeypatch.setattr(app_mod, "VERSION", "2026.12.3")
+    monkeypatch.setattr(build_mod, "VERSION", "2026.12.3")
     _fake_build(data, "x5", "20261201-000000", "success", app_mod.device_inputs(device)["fingerprint"])
     assert app_mod.reusable_build(device)["id"] == "20261201-000000"
-    monkeypatch.setattr(app_mod, "VERSION", "2026.12.4")
+    monkeypatch.setattr(build_mod, "VERSION", "2026.12.4")
     assert app_mod.reusable_build(device) is None
