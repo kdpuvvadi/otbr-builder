@@ -1,31 +1,47 @@
 # Getting started
 
-This guide runs the builder with Docker Compose, creates your first device and installs firmware
-on it.
+This guide runs the builder with Docker Compose or pip, creates your first device and installs
+firmware on it.
 
 ## What you need
 
-- A Linux host with Docker and the Compose plugin, on the same LAN as your border routers. A
-  small VM or LXC container is enough. ESP-IDF and its toolchains take several GB of disk.
+- A computer on the same LAN as your border routers that runs either Docker with the Compose
+  plugin, or Python 3.10 or newer with `git` (Linux, macOS or Windows). A small VM or LXC
+  container is enough. ESP-IDF and its toolchains take several GB of disk.
 - A supported board, or an ESP32-S3 wired to an ESP32-H2, C6 or C5. See [Boards](../boards/index.md).
 - For the first install: a USB cable and Chrome or Edge. Later installs go over the network.
 
 ## Run the builder
 
-In an empty folder on the host:
+=== "Docker"
 
-```sh
-curl -fsSLO https://raw.githubusercontent.com/kdpuvvadi/otbr-builder/main/compose.yaml
-echo "PUBLIC_URL=http://<this-host-ip>:8090" > .env
-docker compose up -d
-```
+    In an empty folder on the host:
 
-Open `http://<this-host-ip>:8090`. Configs and secrets are kept in `./config`, builds in `./data`.
+    ```sh
+    curl -fsSLO https://raw.githubusercontent.com/kdpuvvadi/otbr-builder/main/compose.yaml
+    echo "PUBLIC_URL=http://<this-host-ip>:8090" > .env
+    docker compose up -d
+    ```
 
-!!! tip "Keep ESP-IDF between updates"
-    The first build downloads ESP-IDF and its toolchains (several GB) into the container. Uncomment
-    the `./esp:/opt/esp` volume in `compose.yaml` so that download survives container updates.
-    See [Docker Compose](../reference/compose.md).
+    Open `http://<this-host-ip>:8090`. Configs and secrets are kept in `./config`, builds in `./data`.
+
+    !!! tip "Keep ESP-IDF between updates"
+        The first build downloads ESP-IDF and its toolchains (several GB) into the container.
+        Uncomment the `./esp:/opt/esp` volume in `compose.yaml` so that download survives container
+        updates. See [Docker Compose](../reference/compose.md).
+
+=== "pip"
+
+    ```sh
+    pip install esp-otbr-builder
+    esp-otbr-builder dashboard ./config
+    ```
+
+    Open `http://localhost:8090`. Configs and secrets are kept in `./config`. ESP-IDF, toolchains
+    and build caches go to your user cache folder (set `OTBR_HOME` to move them).
+
+    You can also skip the dashboard and work from the terminal with a YAML file of your own. See
+    [Command line](command-line.md).
 
 ## Create a device
 
@@ -40,9 +56,17 @@ Click **New device**. The wizard asks for:
 
 Every answer is checked as you go. You can also run the wizard from a shell:
 
-```sh
-docker compose exec otbr-builder otbr-wizard
-```
+=== "Docker"
+
+    ```sh
+    docker compose exec otbr-builder otbr-wizard
+    ```
+
+=== "pip"
+
+    ```sh
+    esp-otbr-builder wizard config/living-room.yaml
+    ```
 
 ## First install over USB
 
@@ -53,6 +77,8 @@ A new board has no firmware with an OTA endpoint yet, so the first install is ov
 3. The builder compiles the firmware. The first build takes a while because ESP-IDF is installed;
    later builds are incremental.
 4. Pick the serial port and confirm.
+
+From the command line, plug the board in and run `esp-otbr-builder flash config/living-room.yaml`.
 
 !!! note "USB flashing needs HTTPS"
     Browsers allow Web Serial only on `https://` pages or `localhost`. Put the builder behind an
@@ -70,6 +96,7 @@ card turns green when the builder reaches the router's OTA endpoint on port 8081
 ## Next steps
 
 - [Install updates over the network](installing.md#over-the-network).
+- [Use the command line](command-line.md) to build and install without the dashboard.
 - [Tour the dashboard](dashboard.md): logs, build history, secrets.
 - [Add the router to Home Assistant](troubleshooting.md#home-assistant) with the built-in
   OpenThread Border Router integration.

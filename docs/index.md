@@ -1,9 +1,10 @@
 # OTBR Builder
 
-OTBR Builder is a dashboard for building and installing
-[OpenThread Border Router](https://openthread.io/guides/border-router) firmware on ESP32 boards.
-It builds Espressif's [esp-thread-br](https://github.com/espressif/esp-thread-br) for you, the way
-ESPHome builds firmware for sensors.
+OTBR Builder builds and installs
+[OpenThread Border Router](https://openthread.io/guides/border-router) firmware on ESP32 boards,
+from a dashboard or the command line. It builds Espressif's
+[esp-thread-br](https://github.com/espressif/esp-thread-br) for you, the way ESPHome builds
+firmware for sensors.
 
 Each border router is a short YAML file. Pick a supported board and the pins are filled in for
 you, or describe your own wiring between the Wi-Fi host chip and the Thread radio
@@ -27,13 +28,17 @@ ota:
 
 <div class="grid-cards" markdown>
 
-[**Getting started** Run the builder with Docker Compose and flash your first router.](guides/getting-started.md)
+[**Getting started** Run the builder with Docker Compose or pip and flash your first router.](guides/getting-started.md)
+
+[**Command line** `esp-otbr-builder` builds and installs from a YAML file, on Linux, macOS and Windows.](guides/command-line.md)
 
 [**Configuration** Every option in a device YAML file.](components/index.md)
 
 [**Boards** Supported boards, chips and DIY wiring.](boards/index.md)
 
 [**Installing firmware** Network, USB and manual installs, and OTA keys.](guides/installing.md)
+
+[**The dashboard** Build history, live logs and secrets.](guides/dashboard.md)
 
 </div>
 
