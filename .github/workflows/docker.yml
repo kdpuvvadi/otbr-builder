@@ -37,7 +37,8 @@ jobs:
           version=${INPUT_VERSION:-${RELEASE_TAG#v}}
           version=${version:-$(tr -d '[:space:]' < VERSION)}
           image=ghcr.io/${GITHUB_REPOSITORY,,}
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
+          # Called from release.yml, the event is still the caller's push: only a push without a version is dev.
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ -z "$INPUT_VERSION" ]; then
             # The builder reports this version in its logs and dashboard, so a dev image names its commit.
             sha=${GITHUB_SHA::7}
             version="$version.dev${GITHUB_RUN_NUMBER}+g$sha"
