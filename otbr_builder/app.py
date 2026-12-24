@@ -432,7 +432,7 @@ def discover_border_routers(browse_s=3.0):
     for candidate in candidates.values():
         try:
             status = fetch_ota_status(f"http://{candidate['ip']}:{DEFAULT_OTA_PORT}", timeout=2)
-            candidate.update(ota=True, version=status.get("version"))
+            candidate.update(ota=True, version=status.get("version"), locked=status.get("locked"))
         except Exception:  # noqa: BLE001 - other border routers (HomePod, Nest...) have no OTA endpoint
             candidate["ota"] = False
     return sorted(candidates.values(), key=lambda c: not c["ota"])
@@ -611,6 +611,28 @@ def device_log(name):
         return jsonify(error=str(exc), **extra), 200
     return jsonify(text=log["text"], next=log["next"], restarted=since > log["next"],
                    dropped=0 < since < log["start"])
+
+
+@app.post("/api/devices/<name>/adopt")
+def adopt(name):
+    """Lock the router at otbr.address with the config's ota.key. Body {key} replaces a key it already uses."""
+    body = request.get_json(silent=True) or {}
+    _, device, issues = load_device(name)
+    if device is None:
+        return jsonify(error="the config has errors; fix them first",
+                       issues=[i for i in issues if i["level"] == "error"]), 400
+    if not device.ota_key:
+        return jsonify(error="set ota.key in the config first"), 400
+    target = normalize_url(device.address)
+    if not target:
+        return jsonify(error="set otbr.address in the config first"), 400
+    try:
+        message = ota.adopt(target, device.ota_key, (body.get("key") or "").strip())
+    except ota.OtaError as exc:
+        return jsonify(error=str(exc), kind=exc.kind), 502
+    with state_lock:
+        add_event(name, f"Adopted: {message}")
+    return jsonify(message=message)
 
 
 @app.post("/api/devices/<name>/install")
