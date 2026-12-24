@@ -201,6 +201,12 @@ def test_idf_chips_are_installed_once(tmp_path, monkeypatch):
     assert calls == [("install", "cmake", "ninja")]
 
 
+def test_idf_does_not_see_the_builders_packages(tmp_path, monkeypatch):
+    """PYTHONPATH (the builder's site-packages when installed) would shadow IDF's pinned packages."""
+    monkeypatch.setenv("PYTHONPATH", "/opt/app-venv/lib/python3.12/site-packages")
+    assert "PYTHONPATH" not in firmware.Idf(tmp_path / "idf", "v6.1.1", ["esp32s3"]).env
+
+
 def test_run_streams_output_without_download_progress(capsys):
     code = "print('start'); print('37%'); print('  38.5% '); print('end')"
     firmware.run([sys.executable, "-c", code], dict(os.environ))

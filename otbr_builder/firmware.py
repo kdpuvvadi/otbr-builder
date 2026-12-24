@@ -233,6 +233,9 @@ class Idf:
         self.path = self.root / f"esp-idf-{version}"
         self.tools_path = Path(tools_path or os.environ.get("IDF_TOOLS_PATH") or self.root.parent / "tools")
         self.env = {**os.environ, "IDF_PATH": str(self.path), "IDF_TOOLS_PATH": str(self.tools_path)}
+        # build.py sets PYTHONPATH so this script finds its package. When installed, that is the builder's whole
+        # site-packages, whose newer packages would shadow the ones IDF pins in its own environment.
+        self.env.pop("PYTHONPATH", None)
         # The interpreter for idf.py comes from the Python environment IDF installs.
         self.python = None
 
