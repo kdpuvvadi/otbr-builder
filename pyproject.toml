@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "esp-otbr-builder"
+dynamic = ["version"]
+description = "Build, flash and update ESP Thread Border Router firmware from a YAML file"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "KD" }]
+keywords = ["thread", "openthread", "border-router", "esp32", "esphome", "home-assistant"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Home Automation",
+]
+dependencies = [
+    "flask>=3,<4",
+    "waitress>=3,<4",
+    "zeroconf>=0.130",
+    "pyyaml>=6",
+    "jsonschema>=4.18",
+    "esptool>=5",
+    "pyserial>=3.5",
+    "platformdirs>=4",
+    "patch-ng>=1.17",
+]
+
+[project.urls]
+Homepage = "https://otbr.puvvadi.net/"
+Documentation = "https://otbr.puvvadi.net/"
+Source = "https://github.com/kdpuvvadi/otbr-builder"
+Issues = "https://github.com/kdpuvvadi/otbr-builder/issues"
+Changelog = "https://github.com/kdpuvvadi/otbr-builder/releases"
+
+[project.scripts]
+esp-otbr-builder = "otbr_builder.cli:main"
+
+# The release number lives in VERSION (yyyy.mm.N), which the release workflow reads too.
+[tool.hatch.version]
+source = "regex"
+path = "VERSION"
+pattern = "(?P<version>\\S+)"
+
+[tool.hatch.build.targets.wheel]
+packages = ["otbr_builder"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"VERSION" = "otbr_builder/VERSION"
+
+[tool.hatch.build.targets.sdist]
+include = ["/otbr_builder", "/VERSION", "/README.md", "/LICENSE", "/pyproject.toml"]
