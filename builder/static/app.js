@@ -155,7 +155,7 @@ function routerStatus(d) {
   const st = d.router.status;
   if (d.building) return { cls: "info", label: "Building", icon: "firmware", box: "Building firmware" };
   if (d.push) return { cls: "info", label: "Installing", icon: "upload", box: `Installing ${d.push.version}` };
-  if (!d.router.url) return { cls: "off", label: "No address", icon: "offline", box: "No address configured", sub: "Set otbr.address to monitor the router and install wirelessly" };
+  if (!d.router.url) return { cls: "off", label: "No address", icon: "offline", box: "No address configured", sub: "Set otbr.address to monitor the router and install over the network" };
   if (st) {
     const sub = `${st.state} on ${st.partition}${st.uptime_s != null ? `, up ${fmtUptime(st.uptime_s)}` : ""}`;
     if (st.pending_verify) return { cls: "warn", label: "Verifying", icon: "online", box: "Router online, update pending verify", sub };
@@ -906,7 +906,7 @@ async function openInstall(name, buildId = null, opts = {}) {
   const reuse = buildId ? `<p class="muted">Installs existing build <code>${esc(buildId)}</code> without rebuilding.</p>` : "";
   openModal(`Install — ${name}`, `${reuse}
     <div class="modes">
-      <button class="mode" data-m="ota" ${addr ? "" : "disabled"}><span class="tile">${icon("wifi")}</span><span><b>Wirelessly</b>
+      <button class="mode" data-m="ota" ${addr ? "" : "disabled"}><span class="tile">${icon("wifi")}</span><span><b>Over the network</b>
         <span class="d">${addr ? `Build, upload to ${esc(addr)} and wait until the router confirms the new firmware.` : "Set otbr.address in the config first."}</span></span></button>
       <button class="mode" data-m="usb"><span class="tile">${icon("usb")}</span><span><b>Plug into this computer</b>
         <span class="d">Build, then flash over USB from the browser (Chrome or Edge, HTTPS or localhost).</span></span></button>
@@ -917,7 +917,7 @@ async function openInstall(name, buildId = null, opts = {}) {
       <label class="toggle"><input type="checkbox" id="opt-clean" ${opts.clean ? "checked" : ""}> Clean build files first</label></div>
       <p class="small muted" style="margin:8px 0 0">Builds are incremental, and an unchanged config reuses its last build. Clean build files forces a full rebuild.</p>`}
     <details style="margin-top:14px"><summary class="muted">Router runs firmware with a different OTA key?</summary>
-      <div class="field" style="margin-top:8px"><input id="opt-key" type="password" placeholder="old OTA key, used for this push only"></div></details>
+      <div class="field" style="margin-top:8px"><input id="opt-key" type="password" placeholder="old OTA key, used for this install only"></div></details>
     <div id="inst-err" style="margin-top:14px"></div>`,
     `<button class="btn" onclick="closeModal()">Cancel</button>`, stopPoll);
   $$(".mode").forEach((b) => b.onclick = () => startInstall(name, b.dataset.m, buildId));
@@ -950,12 +950,12 @@ function firmwareRelease(version) {
 function updateHint(d) {
   const running = d.router.status && d.router.status.version;
   if (d.firmware_outdated) {
-    return `The router runs firmware from builder ${firmwareRelease(running)}. Rebuild with ${state.info.version} and install over Wi-Fi.`;
+    return `The router runs firmware from builder ${firmwareRelease(running)}. Rebuild with ${state.info.version} and install over the network.`;
   }
-  return "Install the latest build over Wi-Fi.";
+  return "Install the latest build over the network.";
 }
 
-// Build if needed (an unchanged config from this builder release reuses its build), then install over Wi-Fi.
+// Build if needed (an unchanged config from this builder release reuses its build), then install over the network.
 async function quickUpdate(name) {
   const d = state.devices.find((x) => x.name === name);
   if (!d || !d.valid || !d.address) return openInstall(name);
@@ -1026,7 +1026,7 @@ function showConsole(name, id, mode, phase, startedAt, finishedAt = null, note =
         const r = await api("GET", `/api/devices/${name}/builds/${id}/log?kind=push&offset=${offsets.push}`);
         offsets.push = r.offset;
         if (r.text) { out.write(r.text); pushText += r.text; delay = 150; }
-        const end = /== (Done|Failed|Not pushed|Router came back|Gave up)[^\n]*/.exec(pushText.split("== Push").pop());
+        const end = /== (Done|Failed|Not installed|Not pushed|Router came back|Gave up)[^\n]*/.exec(pushText.split(/== (?:OTA update|Push) /).pop());
         if (r.status === "done" && end && !r.text) {
           out.flush();
           return end[1] === "Done" ? setResult("ok", "Install complete!", end[0].replace(/^== Done:\s*/, ""))
@@ -1245,7 +1245,7 @@ async function setSecret(name) {
 async function genSecret(name, exists) {
   name = (name || "").trim();
   if (!name) return alert("enter a secret name first");
-  if (exists && !confirm(`Replace ${name} with a new key?\n\nRouters running firmware built with the old key will refuse wireless installs until you install once with the old key (Install > "different OTA key") or over USB.`)) return;
+  if (exists && !confirm(`Replace ${name} with a new key?\n\nRouters running firmware built with the old key will refuse installs over the network until you install once with the old key (Install > "different OTA key") or over USB.`)) return;
   try {
     const r = await api("PUT", `/api/secrets/${encodeURIComponent(name)}`, { generate: true });
     await openSecrets();

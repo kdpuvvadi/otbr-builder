@@ -436,7 +436,7 @@ def validate(text, secrets=None, releases=None, raise_on_error=False):
     ota = cfg.get("ota")
     key = (ota or {}).get("key", "")
     if not ota:
-        issues.append(issue("error", ("ota",), "an ota block with a key is required for wireless installs", marks))
+        issues.append(issue("error", ("ota",), "an ota block with a key is required to install over the network", marks))
     elif not isinstance(key, Secret):
         issues.append(issue("warning", ("ota", "key"), "keep the OTA key in secrets.yaml (!secret)", marks))
     if any(i["level"] == "error" for i in issues):

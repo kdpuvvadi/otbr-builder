@@ -282,7 +282,7 @@ def run_build(meta, mode, push_key):
                 raise ValueError("config no longer valid")
             start_push(device, meta, push_key)
         except Exception as exc:  # noqa: BLE001 - reported in the push log
-            push_log(meta, f"== Not pushed: {exc}")
+            push_log(meta, f"== Not installed: {exc}")
 
 
 # ---------- pushes ----------
@@ -307,14 +307,14 @@ def resume_active_pushes():
     for name, saved in json.loads(ACTIVE_PUSH_FILE.read_text()).items():
         # Whatever happened during the restart, only the router's state from now on tells the outcome.
         active_pushes[name] = {**saved, "started": time.monotonic(), "went_offline": True, "downloading": True}
-        push_log({"device": name, "id": saved["build_id"]}, "Builder restarted; still following this push")
+        push_log({"device": name, "id": saved["build_id"]}, "Builder restarted; still following this update")
 
 
 def finish_push(name, text):
     """Caller holds state_lock."""
     push = active_pushes.pop(name)
     push_log({"device": name, "id": push["build_id"]}, f"== {text}")
-    add_event(name, f"push {push['version']}: {text}")
+    add_event(name, f"OTA update {push['version']}: {text}")
     if text.startswith("Done"):
         mark_deployed(name, push["build_id"])
     save_active_pushes()
@@ -362,7 +362,7 @@ def follow_push(name, status, text, changed):
 def start_push(device, meta, key_override=None, image_base=None):
     """Upload (or, for older router firmware, hand over a URL for) the build's OTA image. Returns a dict."""
     name = device.name
-    push_log(meta, f"== Push {meta['version']} to {name}")
+    push_log(meta, f"== OTA update {meta['version']} to {name}")
     if meta["status"] != "success":
         raise ValueError("build has no OTA image")
     key = key_override or device.ota_key
@@ -373,7 +373,7 @@ def start_push(device, meta, key_override=None, image_base=None):
         raise ValueError("set otbr.address in the device config first")
     with state_lock:
         if name in active_pushes:
-            raise RuntimeError(f"push of {active_pushes[name]['version']} is still in progress")
+            raise RuntimeError(f"OTA update of {active_pushes[name]['version']} is still in progress")
         active_pushes[name] = {"device": name, "build_id": meta["id"], "version": meta["version"],
                                "started": time.monotonic(),
                                "partition": (router(name).get("status") or {}).get("partition")}
@@ -383,14 +383,14 @@ def start_push(device, meta, key_override=None, image_base=None):
         with state_lock:
             active_pushes.pop(name, None)
             save_active_pushes()
-            add_event(name, f"push {meta['version']}: {message}")
-        push_log(meta, f"== Not pushed: {message}")
+            add_event(name, f"OTA update {meta['version']}: {message}")
+        push_log(meta, f"== Not installed: {message}")
         raise RuntimeError(message)
 
     probe = probe_upload(target, key)
     if probe == "unauthorized":
         abort_push("router refused the OTA key (HTTP 401): it runs firmware built with a different key. "
-                   "Push once with the old key, or install over USB")
+                   "Install once with the old key, or install over USB")
     if probe.startswith("unreachable"):
         abort_push(f"border router {probe}")
     meta.setdefault("pushes", []).append(now_iso())
@@ -477,7 +477,7 @@ def upload_image(meta, target, key, path):
         push["uploading"] = False
         if code == 200:
             push_log(meta, "Router stored the update and reboots into it")
-            add_event(name, f"push {push['version']} stored by the router")
+            add_event(name, f"OTA update {push['version']} stored by the router")
         else:
             router_log_requests.append((name, meta["id"]))
             finish_push(name, f"Failed: router rejected the image with HTTP {code}; it keeps its current firmware")
@@ -735,7 +735,7 @@ def put_config(name):
 def delete_device(name):
     with state_lock:
         if name in active_pushes:
-            return jsonify(error="a push is in progress"), 409
+            return jsonify(error="an OTA update is in progress"), 409
         routers.pop(name, None)
     store.delete_device(name)
     if request.args.get("builds") == "1":
@@ -809,7 +809,7 @@ def install(name):
         return jsonify(error="the config has errors; fix them first",
                        issues=[i for i in issues if i["level"] == "error"]), 400
     if mode == "ota" and not device.address:
-        return jsonify(error="set otbr.address in the config for wireless installs"), 400
+        return jsonify(error="set otbr.address in the config to install over the network"), 400
     if body.get("build_id"):
         meta = load_meta(name, body["build_id"])
         if meta["status"] != "success":
