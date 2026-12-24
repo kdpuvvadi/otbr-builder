@@ -3,6 +3,14 @@
 Releases are listed newest first. Full notes for each are on
 [GitHub releases](https://github.com/kdpuvvadi/otbr-builder/releases).
 
+## Next release
+
+- **`esp-otbr-builder` on PyPI:** `pip install esp-otbr-builder` for Linux, macOS and Windows,
+  with `wizard`, `validate`, `build`, `flash` (USB or `--ota`), `logs` and `dashboard` commands that
+  work on YAML files you write yourself. See [Command line](guides/command-line.md). The container
+  image runs the same package; `compose.yaml` does not change.
+- Firmware is built with Python instead of a shell script, so builds no longer need Docker.
+
 ## 2026.12.4
 
 - **Documentation site** with versioned docs, published to GitHub Pages for every release.

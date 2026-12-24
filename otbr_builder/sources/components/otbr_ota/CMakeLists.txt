@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     # Only the SHA-256 of the token is compiled in, so the published firmware image does not leak it.
     set(token_file "${COMPONENT_DIR}/../../secrets/ota_token")
     if(NOT EXISTS "${token_file}")
-        message(FATAL_ERROR "OTA token not found at ${token_file}. builder/build.sh provides it per build.")
+        message(FATAL_ERROR "OTA token not found at ${token_file}. otbr_builder/firmware.py provides it per build.")
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${token_file}")
     file(READ "${token_file}" token)

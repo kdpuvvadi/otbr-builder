@@ -1,6 +1,7 @@
+import os
 import pytest
 
-from builder import config, store, wizard
+from otbr_builder import config, store, wizard
 
 
 @pytest.fixture
@@ -101,4 +102,5 @@ def test_finish_writes_files(ctx, tmp_config):
     secrets_text = (tmp_config / "secrets.yaml").read_text()
     assert secrets_text.startswith("# my secrets\nother: \"x\"\n")
     assert store.secrets()["living_ota_key"] == done["generated_key"]
-    assert oct((tmp_config / "secrets.yaml").stat().st_mode & 0o777) == "0o600"
+    if os.name != "nt":  # Windows has no owner-only file mode
+        assert oct((tmp_config / "secrets.yaml").stat().st_mode & 0o777) == "0o600"

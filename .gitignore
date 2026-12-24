@@ -11,3 +11,6 @@ __pycache__/
 .venv/
 /site/
 /.cache/
+/dist/
+*.egg-info/
+.esp-otbr-builder/

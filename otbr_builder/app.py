@@ -847,7 +847,7 @@ def stream_ota_image(name, build_id, path):
 
 # ---------- startup ----------
 
-def main():
+def main(host="0.0.0.0", port=None):
     BUILDS.mkdir(parents=True, exist_ok=True)
     store.config_dir()
     for line in migrate.run():
@@ -858,7 +858,7 @@ def main():
             (meta_path.parent / BUILD_KEY_FILE).unlink(missing_ok=True)
             (meta_path.parent / BUILD_INPUTS_FILE).unlink(missing_ok=True)
             if meta["status"] == "running":
-                meta.update(status="failed", error="interrupted by container restart", finished=now_iso())
+                meta.update(status="failed", error="interrupted by a restart of the builder", finished=now_iso())
                 save_meta(meta)
     resume_active_pushes()
     for name_dir in BUILDS.iterdir():
@@ -867,7 +867,7 @@ def main():
         except Exception as exc:  # noqa: BLE001 - housekeeping only
             print(f"prune {name_dir.name}: {exc}", flush=True)
     threading.Thread(target=poll_routers, daemon=True).start()
-    serve(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8090")), threads=8)
+    serve(app, host=host, port=port or int(os.environ.get("PORT", "8090")), threads=8)
 
 
 if __name__ == "__main__":

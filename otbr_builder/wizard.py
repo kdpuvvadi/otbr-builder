@@ -1,6 +1,6 @@
 """Config generator: a list of questions (shared by the web modal and the CLI) that produces device YAML.
 
-    docker compose exec otbr-builder python -m builder.wizard
+    docker compose exec otbr-builder python -m otbr_builder.wizard
 """
 
 import getpass
@@ -398,10 +398,17 @@ def _ask(q, ctx):
     return raw if raw else q["value"]
 
 
-def cli():
+def cli(name=None):
+    """Ask the questions in the terminal and write the config to the config folder. ``name`` skips the first one."""
     ctx = current_context()
     answers = {}
     print("OTBR device wizard - answers are checked as you go. Ctrl-C to abort.")
+    if name:
+        errs, _ = check({"name": name}, ctx, only={"name"})
+        if errs:
+            print(f"  ! {errs['name']}")
+            return 1
+        answers["name"] = name
     while True:
         qs, _ = visible(answers, ctx)
         pending = next((q for q in qs if not q["answered"]), None)

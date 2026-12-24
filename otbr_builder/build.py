@@ -11,14 +11,15 @@ import os
 import re
 import shutil
 import subprocess
-from datetime import datetime
+import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import config
+from . import config, paths
 from .ota import key_sha256
-from .paths import PACKAGE, REPO, VERSION
+from .paths import PACKAGE, SOURCES, VERSION
 
-BUILD_SH = os.environ.get("OTBR_BUILD_SH", str(PACKAGE / "build.sh"))
+FIRMWARE_SCRIPT = PACKAGE / "firmware.py"
 BUILD_ID_RE = re.compile(r"^\d{8}-\d{6}$")
 OTA_IMAGE = "ota_with_rcp_image"
 FLASH_PARTS_FILE = "flash_parts.json"
@@ -104,18 +105,17 @@ def prune_builds(root, protected=()):
 # ---------- what goes into a build ----------
 
 def sources_digest():
-    """Digest of everything in the repo that goes into the firmware besides the device config."""
+    """Digest of everything in the package that goes into the firmware besides the device config."""
     h = hashlib.sha256(VERSION.encode())
-    paths = [REPO / "firmware" / "esp-thread-br.ref", REPO / "firmware" / "esp-thread-br.patch", Path(BUILD_SH)]
-    paths += sorted(p for p in (REPO / "components").rglob("*") if p.is_file())
-    for path in paths:
-        h.update(str(path.relative_to(REPO) if path.is_relative_to(REPO) else path.name).encode())
+    files = [FIRMWARE_SCRIPT, *sorted(p for p in SOURCES.rglob("*") if p.is_file() and p.name != "idf.yaml")]
+    for path in files:
+        h.update(str(path.relative_to(PACKAGE)).encode())
         h.update(path.read_bytes())
     return h.hexdigest()
 
 
 def device_inputs(device, version=""):
-    etbr_ref = (REPO / "firmware" / "esp-thread-br.ref").read_text().strip()
+    etbr_ref = (SOURCES / "esp-thread-br.ref").read_text().strip()
     return config.build_inputs(device, version, etbr_ref, sources_digest())
 
 
@@ -134,7 +134,10 @@ def reusable_build(root, device):
 
 def prepare_build(root, device, mode, rebuild_rcp=False, clean=False):
     """Create the directory of a new build, with its inputs and a 'running' meta.json. Returns the meta."""
-    build_id = datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now()
+    while (Path(root) / stamp.strftime("%Y%m%d-%H%M%S")).exists():  # two builds within a second
+        stamp += timedelta(seconds=1)
+    build_id = stamp.strftime("%Y%m%d-%H%M%S")
     out = Path(root) / build_id
     out.mkdir(parents=True)
     version = f"{VERSION}-{device.idf_version}"
@@ -157,8 +160,22 @@ def prepare_build(root, device, mode, rebuild_rcp=False, clean=False):
 
 
 def build_command(out, meta):
-    return [BUILD_SH, str(out / BUILD_INPUTS_FILE), str(out), "1" if meta["rebuild_rcp"] else "0",
-            "1" if meta["clean"] else "0"]
+    """The command that builds the firmware (firmware.py), run as a child process."""
+    command = [sys.executable, "-m", f"{__package__}.firmware", str(out / BUILD_INPUTS_FILE), str(out),
+               "--sources", str(SOURCES), "--data", str(paths.DATA), "--idf-root", str(paths.IDF_ROOT)]
+    if meta["rebuild_rcp"]:
+        command.append("--rebuild-rcp")
+    if meta["clean"]:
+        command.append("--clean")
+    return command
+
+
+def build_env():
+    """The child process finds this package even when it is not installed (running from a checkout)."""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(PACKAGE.parent), env.get("PYTHONPATH")) if p)
+    env["PYTHONUNBUFFERED"] = "1"
+    return env
 
 
 def run_build(root, meta, command=None, on_line=None):
@@ -171,7 +188,7 @@ def run_build(root, meta, command=None, on_line=None):
     try:
         with open(out / BUILD_LOG_FILE, "wb") as log:
             proc = subprocess.Popen(command or build_command(out, meta), stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT)
+                                    stderr=subprocess.STDOUT, env=build_env())
             for line in proc.stdout:
                 log.write(line)
                 log.flush()
@@ -182,7 +199,7 @@ def run_build(root, meta, command=None, on_line=None):
         if returncode == 0 and image.exists():
             meta.update(status="success", size=image.stat().st_size)
         else:
-            meta.update(status="failed", error=f"build.sh exited with {returncode}")
+            meta.update(status="failed", error=f"build exited with {returncode}")
     except Exception as exc:  # noqa: BLE001 - surfaced in the UI
         meta.update(status="failed", error=str(exc))
     finally:

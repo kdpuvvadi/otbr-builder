@@ -1,0 +1,59 @@
+name: Firmware build
+
+# A full firmware build (ESP-IDF download, RCP and border router) on Linux, macOS and Windows with the
+# installed package. Too slow for every pull request, so it only runs when started by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            home: /tmp/otbr
+          - os: macos-latest
+            home: /tmp/otbr
+          - os: windows-latest
+            home: C:\otbr
+    env:
+      # ESP-IDF's build paths come close to the Windows path length limit; keep the cache folder short.
+      OTBR_HOME: ${{ matrix.home }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Sample config
+        shell: bash
+        run: |
+          mkdir work
+          cp tests/smoke/living-room.yaml work/
+          cp tests/smoke/secrets.yaml.example work/secrets.yaml
+      - run: esp-otbr-builder validate work/living-room.yaml
+      - run: esp-otbr-builder build work/living-room.yaml
+      - name: Check the build
+        shell: bash
+        run: |
+          image=$(ls work/.esp-otbr-builder/living-room/*/ota_with_rcp_image)
+          ls -l "$image" work/.esp-otbr-builder/living-room/*/flash_parts.json
+          test -s "$image"
+      - name: A second build reuses the first
+        shell: bash
+        run: esp-otbr-builder build work/living-room.yaml | tee second.log && grep -q "Reusing build" second.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ runner.os }}
+          path: |
+            work/.esp-otbr-builder/living-room/*/ota_with_rcp_image
+            work/.esp-otbr-builder/living-room/*/flash_parts.json
+            work/.esp-otbr-builder/living-room/*/build.log
+          retention-days: 7

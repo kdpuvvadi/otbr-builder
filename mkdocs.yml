@@ -72,6 +72,7 @@ nav:
   - Home: index.md
   - Guides:
       - Getting started: guides/getting-started.md
+      - Command line: guides/command-line.md
       - The dashboard: guides/dashboard.md
       - Installing firmware: guides/installing.md
       - Updating the builder: guides/updating.md

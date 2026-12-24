@@ -4,7 +4,7 @@ import textwrap
 
 import pytest
 
-from builder import build, config
+from otbr_builder import build, config
 
 SECRETS = {"wifi_ssid": "home", "wifi_password": "supersecret", "k": "k" * 40}
 YAML = """\
@@ -21,7 +21,7 @@ ota:
   key: !secret k
 """
 
-# Stands in for build.sh: prints a line, writes the OTA image, or fails.
+# Stands in for firmware.py: prints a line, writes the OTA image, or fails.
 FAKE_BUILD = textwrap.dedent("""\
     import pathlib, sys
     out = pathlib.Path(sys.argv[1])
@@ -81,7 +81,7 @@ def test_run_build_success_streams_lines_and_cleans_secrets(tmp_path, device):
 def test_run_build_failure_is_recorded(tmp_path, device):
     meta = build.prepare_build(tmp_path, device, "download")
     done = build.run_build(tmp_path, meta, fake_command(tmp_path, "fail")(tmp_path / meta["id"]))
-    assert done["status"] == "failed" and done["error"] == "build.sh exited with 3"
+    assert done["status"] == "failed" and done["error"] == "build exited with 3"
 
 
 def test_run_build_reports_a_missing_command(tmp_path, device):
@@ -125,3 +125,11 @@ def test_reusable_build_needs_the_same_inputs_and_an_image(tmp_path, device, mon
     assert build.reusable_build(tmp_path, device)["id"] == "20261201-000000"
     monkeypatch.setattr(build, "VERSION", "2099.01.1")  # another builder release: never reuse
     assert build.reusable_build(tmp_path, device) is None
+
+
+def test_two_builds_in_the_same_second_get_different_ids(tmp_path, device):
+    first = build.prepare_build(tmp_path, device, "download")
+    second = build.prepare_build(tmp_path, device, "download")
+    assert first["id"] != second["id"] and second["id"] > first["id"]
+    assert build.valid_id(second["id"])
+

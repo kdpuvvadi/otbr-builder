@@ -2,7 +2,7 @@ import textwrap
 
 import pytest
 
-from builder import config
+from otbr_builder import config
 
 SECRETS = {"wifi_ssid": "home", "wifi_password": "supersecret", "otbr_key": "k" * 40}
 

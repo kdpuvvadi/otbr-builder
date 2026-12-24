@@ -1,10 +1,11 @@
 import json
 import threading
+import urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from builder import ota
+from otbr_builder import ota
 
 KEY = "k" * 40
 
@@ -178,3 +179,97 @@ def test_follow_step_rollback_and_timeout():
     outcome, _ = ota.follow_step(_push(), _status("downloading"), "downloading", False, lambda _l: None,
                                  now=ota.PUSH_TIMEOUT_S + 1)
     assert outcome == "Gave up after 15 min without an outcome"
+
+
+def scripted_status(monkeypatch, steps):
+    """Router status as the update goes on: a step is a status dict, or an exception for 'unreachable'."""
+    queue = list(steps)
+
+    def fetch(_url, timeout=4):
+        step = queue.pop(0) if len(queue) > 1 else queue[0]
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+    monkeypatch.setattr(ota, "fetch_ota_status", fetch)
+
+
+def test_install_uploads_and_follows_the_router_to_a_valid_image(router, tmp_path, monkeypatch):
+    image = tmp_path / "image.bin"
+    image.write_bytes(b"i" * 50_000)
+    old = {"state": "idle", "version": "2026.12.5-v6.1.1", "partition": "ota_0", "pending_verify": False}
+    new = {**old, "version": "2026.12.6-v6.1.1", "partition": "ota_1", "built": "today"}
+    scripted_status(monkeypatch, [old, old, urllib.error.URLError("rebooting"), {**new, "pending_verify": True}, new])
+    lines = []
+    outcome = ota.install(router.url, KEY, image, "2026.12.6-v6.1.1", lines.append, sleep=lambda _s: None)
+    assert outcome.startswith("Done: router runs 2026.12.6-v6.1.1") and router.received == image.read_bytes()
+    assert any("Uploading 50000 bytes" in line for line in lines)
+    assert "New firmware booted; waiting until it is marked valid" in lines
+
+
+def test_install_reports_a_router_that_falls_back(router, tmp_path, monkeypatch):
+    image = tmp_path / "image.bin"
+    image.write_bytes(b"i")
+    old = {"state": "idle", "version": "2026.12.5-v6.1.1", "partition": "ota_0", "pending_verify": False}
+    scripted_status(monkeypatch, [old, urllib.error.URLError("rebooting"), old])
+    outcome = ota.install(router.url, KEY, image, "2026.12.6-v6.1.1", lambda _l: None, sleep=lambda _s: None)
+    assert outcome.startswith("Router came back on 2026.12.5-v6.1.1")
+
+
+def test_install_cannot_start_when_the_router_does_not_accept_the_upload(router, tmp_path):
+    image = tmp_path / "image.bin"
+    image.write_bytes(b"i")
+    with pytest.raises(ota.OtaError) as wrong_key:
+        ota.install(router.url, "x" * 40, image, "v", lambda _l: None)
+    assert wrong_key.value.kind == "unauthorized" and "--key" in str(wrong_key.value)
+    router.upload = False
+    with pytest.raises(ota.OtaError) as old_firmware:
+        ota.install(router.url, KEY, image, "v", lambda _l: None)
+    assert old_firmware.value.kind == "unsupported" and "USB" in str(old_firmware.value)
+    router.close()
+    with pytest.raises(ota.OtaError) as offline:
+        ota.install(router.url, KEY, image, "v", lambda _l: None)
+    assert offline.value.kind == "offline"
+
+
+def test_follow_log_prints_notes_and_retries_an_unreachable_router(monkeypatch):
+    chunks = [
+        ota.OtaError("offline", "router unreachable (timed out)"),
+        {"text": "I (1) a\n", "next": 8, "start": 0},
+        {"text": "", "next": 8, "start": 0},
+        {"text": "I (2) b\n", "next": 3, "start": 0},      # the counter went back: the router restarted
+        {"text": "I (3) c\n", "next": 40, "start": 20},    # the buffer wrapped past what was read
+    ]
+    since = []
+
+    def fetch(_url, _key, position):
+        since.append(position)
+        item = chunks.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    class Stop(Exception):
+        pass
+
+    def sleep(_s):
+        if not chunks:
+            raise Stop
+
+    monkeypatch.setattr(ota, "fetch_router_log", fetch)
+    text, notes = [], []
+    with pytest.raises(Stop):
+        ota.follow_log("http://r", KEY, text.append, notes.append, sleep=sleep)
+    assert text == ["I (1) a\n", "I (2) b\n", "I (3) c\n"] and since == [0, 0, 8, 8, 3]
+    assert notes == ["router unreachable (timed out); retrying", "router is reachable again", "router restarted",
+                     "some log lines were dropped"]
+
+
+def test_follow_log_stops_when_retrying_cannot_help(monkeypatch):
+    def fetch(*_args):
+        raise ota.OtaError("unauthorized", "the router rejected the OTA key")
+
+    monkeypatch.setattr(ota, "fetch_router_log", fetch)
+    with pytest.raises(ota.OtaError, match="rejected"):
+        ota.follow_log("http://r", KEY, print, print)
+

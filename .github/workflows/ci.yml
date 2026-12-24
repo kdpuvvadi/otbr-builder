@@ -1,6 +1,7 @@
 name: CI
 
-# Checks every pull request: tests, a strict docs build and the builder image build (not pushed).
+# Checks every pull request: tests on Linux, macOS and Windows, the package (wheel and sdist, installed and
+# smoke-tested on all three), a strict docs build and the builder image build (not pushed).
 on:
   pull_request:
   workflow_dispatch:
@@ -14,18 +15,95 @@ permissions:
 
 jobs:
   test:
+    name: test (${{ matrix.os }}, python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.10"
+          - os: ubuntu-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e . pytest
+      - run: python -m pytest -q
+      - name: Check shell scripts
+        if: runner.os == 'Linux'
+        run: for f in scripts/deploy_builder.sh; do bash -n "$f"; done
+      - name: Check dashboard script
+        if: runner.os == 'Linux'
+        run: node --check otbr_builder/static/app.js
+
+  package:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install "flask>=3,<4" "waitress>=3,<4" "zeroconf>=0.130" "pyyaml>=6" "jsonschema>=4.18" pytest
-      - run: python -m pytest -q
-      - name: Check shell scripts
-        run: for f in builder/build.sh scripts/deploy_builder.sh; do bash -n "$f"; done
-      - name: Check dashboard script
-        run: node --check builder/static/app.js
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+
+  smoke:
+    name: smoke (${{ matrix.os }})
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            VERSION
+            tests/smoke
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Install the wheel into a clean environment
+        shell: bash
+        run: |
+          python -m venv smoke-env
+          if [ -d smoke-env/Scripts ]; then bin=smoke-env/Scripts; else bin=smoke-env/bin; fi
+          "$bin/python" -m pip install dist/*.whl
+          echo "$PWD/$bin" >> "$GITHUB_PATH"
+      - name: Version matches VERSION
+        shell: bash
+        run: test "$(esp-otbr-builder version)" = "$(tr -d '[:space:]' < VERSION)"
+      - name: Validate the sample config
+        shell: bash
+        run: |
+          mkdir work
+          cp tests/smoke/living-room.yaml work/
+          cp tests/smoke/secrets.yaml.example work/secrets.yaml
+          esp-otbr-builder validate work/living-room.yaml
+      - name: Packaged firmware sources are there
+        shell: bash
+        run: |
+          python - <<'EOF'
+          from otbr_builder import paths
+          for name in ("esp-thread-br.ref", "esp-thread-br.patch", "idf.yaml", "components/otbr_ota/CMakeLists.txt"):
+              assert (paths.SOURCES / name).is_file(), name
+          assert (paths.PACKAGE / "static" / "app.js").is_file()
+          EOF
 
   docs:
     runs-on: ubuntu-latest
@@ -46,6 +124,6 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
-          file: builder/Dockerfile
+          file: Dockerfile
           push: false
           cache-from: type=gha
