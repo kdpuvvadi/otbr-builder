@@ -60,6 +60,24 @@ def test_install_rejects_invalid_config(client):
     assert r.status_code == 400 and r.json["issues"]
 
 
+def test_adopt_uses_the_config_key_and_reports_router_errors(client, monkeypatch):
+    c, _, _ = client
+    c.put("/api/secrets/a_ota_key", json={"generate": True})
+    c.post("/api/devices", json={"name": "a", "yaml": "otbr:\n  name: a\n  address: 10.0.0.9\n"
+                                                      "board: esp-thread-br-v1.2\nota:\n  key: !secret a_ota_key\n"})
+    calls = []
+    monkeypatch.setattr(app_mod.ota, "adopt", lambda target, key, current: calls.append((target, current)) or "locked")
+    r = c.post("/api/devices/a/adopt")
+    assert r.status_code == 200 and r.json["message"] == "locked" and calls == [("http://10.0.0.9:8081", "")]
+    assert app_mod.router("a")["events"][0]["text"] == "Adopted: locked"
+    monkeypatch.setattr(app_mod.ota, "adopt",
+                        lambda *a: (_ for _ in ()).throw(app_mod.ota.OtaError("unauthorized", "other key")))
+    r = c.post("/api/devices/a/adopt", json={"key": "o" * 40})
+    assert r.status_code == 502 and r.json == {"error": "other key", "kind": "unauthorized"}
+    c.post("/api/devices", json={"name": "b", "yaml": "otbr:\n  name: b\nboard: esp-thread-br-v1.2\n"})
+    assert "ota.key" in c.post("/api/devices/b/adopt").json["error"]
+
+
 def test_secrets_masked(client):
     c, _, _ = client
     r = c.put("/api/secrets/x_ota_key", json={"generate": True})
