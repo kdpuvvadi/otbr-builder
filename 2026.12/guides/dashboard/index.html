@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/dashboard/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/2026.12/guides/dashboard/">
       
       
       
@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="zensical-0.1.7">
+      <meta name="generator" content="zensical-0.1.8">
     
     
       
@@ -38,7 +38,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.537d608f.min.css">
       
         
           
@@ -229,6 +229,8 @@
   
     
       
+      
+        
       
         
       
@@ -489,6 +491,8 @@
       
         
       
+        
+      
     
     
     
@@ -551,6 +555,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1695,6 +1726,11 @@ here, and <strong>Generate OTA key</strong> creates a random key. See <a href=".
 <p><strong>Discover border routers</strong> browses mDNS for border routers on the LAN. Each result shows its IP
 address, whether it has the OTA endpoint (and which firmware version it runs), and whether a
 device config already uses that address.</p>
+<p>Routers flashed without an OTA key, for example from the browser installer, are marked <strong>open</strong>:
+anyone on the network can install firmware on them. <strong>Adopt</strong> locks one. It uses the config that
+points at that address, or asks for a name and creates a config with a generated key in
+<code>secrets.yaml</code>. The new config assumes the ESP Thread Border Router board; change <code>board</code> before
+the first install if yours differs.</p>
 <h2 id="builder-updates">Builder updates<a class="headerlink" href="#builder-updates" title="Permanent link">&para;</a></h2>
 <p>When a newer builder release is published, a banner appears above the device list and the menu
 button gets a dot. <strong>What's new</strong> shows the release notes and the update command. See
@@ -1823,8 +1859,10 @@ button gets a dot. <strong>What's new</strong> shows the release notes and the u
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.tabs","navigation.sections","navigation.top","navigation.footer","navigation.indexes","search.suggest","search.highlight","content.code.copy","content.action.edit","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
     
     
-      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../../javascripts/installer.js"></script>
       
     
   </body>

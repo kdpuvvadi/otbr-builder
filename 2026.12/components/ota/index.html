@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/2026.12/components/ota/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/2026.12/components/ota/">
       
       
       
@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="zensical-0.1.7">
+      <meta name="generator" content="zensical-0.1.8">
     
     
       
@@ -38,7 +38,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.537d608f.min.css">
       
         
           
@@ -227,6 +227,8 @@
   
     
       
+      
+        
       
         
       
@@ -487,6 +489,8 @@
       
         
       
+        
+      
     
     
     
@@ -546,6 +550,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1491,10 +1522,15 @@ UI on port 80, that the builder uses for status, live logs and installs over the
 </code></pre></div>
 <h2 id="configuration-variables">Configuration variables<a class="headerlink" href="#configuration-variables" title="Permanent link">&para;</a></h2>
 <dl>
-<dt><strong>key</strong> (<em>Required</em>, string)</dt>
-<dd>The OTA key: 32 to 128 characters of <code>A-Z a-z 0-9 _ -</code>. Keep it in <code>secrets.yaml</code>; the wizard
+<dt><strong>key</strong> (<em>Optional</em>, string)</dt>
+<dd>
+<p>The OTA key: 32 to 128 characters of <code>A-Z a-z 0-9 _ -</code>. Keep it in <code>secrets.yaml</code>; the wizard
 and <strong>Secrets &gt; Generate OTA key</strong> create one. Only its SHA-256 hash is compiled into the firmware. Uploads,
-remote updates and <code>GET /log</code> need it as <code>Authorization: Bearer &lt;key&gt;</code>.</dd>
+remote updates and <code>GET /log</code> need it as <code>Authorization: Bearer &lt;key&gt;</code>.</p>
+<p>Without a key the image is <strong>open</strong>: anyone on your network can install firmware on the router
+or read its log, and <code>validate</code> warns about it. Open routers report <code>"locked": false</code> in
+<code>/ota/status</code>. Use a key for any router you keep running.</p>
+</dd>
 <dt><strong>mark_valid_after</strong> (<em>Optional</em>, duration, default <code>60s</code>)</dt>
 <dd>How long a newly installed image has to run, with the border router web server up, before the
 router keeps it. A crash or reboot before then rolls back to the previous image. Written as a
@@ -1628,8 +1664,10 @@ number with <code>s</code>, <code>m</code> or <code>h</code>, for example <code>
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.tabs","navigation.sections","navigation.top","navigation.footer","navigation.indexes","search.suggest","search.highlight","content.code.copy","content.action.edit","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
     
     
-      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../../javascripts/installer.js"></script>
       
     
   </body>

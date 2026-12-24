@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/2026.12/components/wifi/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/2026.12/components/wifi/">
       
       
       
@@ -27,7 +27,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.svg">
-      <meta name="generator" content="zensical-0.1.7">
+      <meta name="generator" content="zensical-0.1.8">
     
     
       
@@ -38,7 +38,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.eb881c21.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/modern/main.537d608f.min.css">
       
         
           
@@ -227,6 +227,8 @@
   
     
       
+      
+        
       
         
       
@@ -487,6 +489,8 @@
       
         
       
+        
+      
     
     
     
@@ -546,6 +550,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1511,15 +1542,26 @@
 </code></pre></div>
 <h2 id="configuration-variables">Configuration variables<a class="headerlink" href="#configuration-variables" title="Permanent link">&para;</a></h2>
 <dl>
-<dt><strong>ssid</strong> (<em>Required</em>, string)</dt>
-<dd>Network name.</dd>
+<dt><strong>ssid</strong> (<em>Optional</em>, string)</dt>
+<dd>Network name. Leave it out to set up Wi-Fi on the router instead (see below).</dd>
 <dt><strong>password</strong> (<em>Optional</em>, string)</dt>
 <dd>Network password. Leave it out for open networks.</dd>
+<dt><strong>improv</strong> (<em>Optional</em>, boolean)</dt>
+<dd>Without <code>ssid</code>, also accept Wi-Fi details over <a href="https://www.improv-wifi.com/serial/">Improv serial</a>
+on the USB port. Defaults to <code>true</code>.</dd>
 </dl>
 <h2 id="without-wi-fi">Without Wi-Fi<a class="headerlink" href="#without-wi-fi" title="Permanent link">&para;</a></h2>
-<p>Omit the <code>wifi</code> block and the router starts a setup access point, <code>ESP-ThreadBR-XXXX</code>. Join it and
-open <code>http://192.168.4.1</code> to enter Wi-Fi details; the router stores them and reconnects on later
-boots.</p>
+<p>Leave out <code>ssid</code> (or the whole <code>wifi</code> block) and the router waits for Wi-Fi details in two ways:</p>
+<ul>
+<li><strong>Setup access point:</strong> join <code>ESP-ThreadBR-XXXX</code> and open <code>http://192.168.4.1</code>.</li>
+<li><strong>Improv serial:</strong> with the router still on USB, the browser installer (or any Improv client)
+  asks for your network right after flashing.</li>
+</ul>
+<p>Either one works; the router stores the details and reconnects on later boots. The serial
+console starts once Wi-Fi is set up.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">wifi</span><span class="p">:</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">improv</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span><span class="w">  </span><span class="c1"># setup access point only</span>
+</code></pre></div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>Keep credentials in <code>secrets.yaml</code> with <code>!secret</code> so the device YAML can be shared. See
@@ -1649,8 +1691,10 @@ boots.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.tabs","navigation.sections","navigation.top","navigation.footer","navigation.indexes","search.suggest","search.highlight","content.code.copy","content.action.edit","toc.follow"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
     
     
-      <script src="../../assets/javascripts/bundle.40ef154a.min.js"></script>
+      <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../../javascripts/installer.js"></script>
       
     
   </body>

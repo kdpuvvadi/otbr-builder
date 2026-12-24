@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/2026.12/contributing/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/2026.12/contributing/">
       
       
       
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/favicon.svg">
-      <meta name="generator" content="zensical-0.1.7">
+      <meta name="generator" content="zensical-0.1.8">
     
     
       
@@ -36,7 +36,7 @@
       
         
       
-      <link rel="stylesheet" href="../assets/stylesheets/modern/main.eb881c21.min.css">
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.537d608f.min.css">
       
         
           
@@ -225,6 +225,8 @@
   
     
       
+      
+        
       
         
       
@@ -485,6 +487,8 @@
       
         
       
+        
+      
     
     
     
@@ -544,6 +548,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1429,6 +1460,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Releases">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testing-before-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Testing before a release
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#firmware-hosting-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Firmware hosting setup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1532,6 +1591,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Releases">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#testing-before-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Testing before a release
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#firmware-hosting-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Firmware hosting setup
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
     </ul>
@@ -1586,7 +1673,11 @@
 </tr>
 <tr>
 <td><code>otbr_builder/sources/</code></td>
-<td>Pinned esp-thread-br version and patch, ESP-IDF versions (<code>idf.yaml</code>), and the router's OTA component (<code>components/otbr_ota/</code>)</td>
+<td>Pinned esp-thread-br version and patch, ESP-IDF versions (<code>idf.yaml</code>), and the router's own components (<code>components/otbr_ota/</code>, <code>components/otbr_improv/</code>)</td>
+</tr>
+<tr>
+<td><code>otbr_builder/release.py</code></td>
+<td>Release images for the browser installer</td>
 </tr>
 <tr>
 <td><code>docs/</code></td>
@@ -1639,6 +1730,71 @@ server from a checkout with the container:</p>
 </ol>
 <p>Pushes that keep <code>VERSION</code> release nothing; they update the <code>dev</code> docs. Bump <code>VERSION</code> in the
 commit that should ship.</p>
+<p>A new release also builds one image per board preset (<code>python -m otbr_builder.release</code>), attaches
+the <code>.bin</code> files to the GitHub release and copies them to Cloudflare R2 for the browser installer:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>firmware/index.json                                   releases, newest first (no-cache)
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>firmware/&lt;version&gt;/&lt;board&gt;/otbr-&lt;board&gt;-&lt;version&gt;.bin  merged image, flashed at offset 0
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>firmware/&lt;version&gt;/&lt;board&gt;/manifest.json               ESP Web Tools manifest
+</code></pre></div>
+<h3 id="testing-before-a-release">Testing before a release<a class="headerlink" href="#testing-before-a-release" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Docker:</strong> every push to <code>main</code> that changes the builder publishes
+  <code>ghcr.io/kdpuvvadi/otbr-builder:dev</code> (and <code>:dev-&lt;commit&gt;</code>), never <code>:latest</code>. Use <code>:dev</code> as the
+  image tag in <code>compose.yaml</code> to try it. Its version reads like <code>2026.12.7.dev12+gabc1234</code>.</li>
+<li><strong>Firmware images:</strong> run the <strong>Release images</strong> workflow by hand (Actions, Run workflow, pick a
+  branch). It replaces the dev images in R2 and the index's <code>dev</code> entry. The installer shows them
+  on the <code>dev</code> docs, or on any version of the page with <code>?dev</code> in the URL.</li>
+</ul>
+<h3 id="firmware-hosting-setup">Firmware hosting setup<a class="headerlink" href="#firmware-hosting-setup" title="Permanent link">&para;</a></h3>
+<p>Done once, for the <code>publish</code> job in <code>release.yml</code>:</p>
+<ol>
+<li>Create an R2 bucket and connect a custom domain to it (public access through that domain).</li>
+<li>Allow the docs site to read it: <code>npx wrangler r2 bucket cors set &lt;bucket&gt; --file scripts/r2_cors.json</code>.
+   Add your docs domain there if it isn't <code>https://otbr.puvvadi.net</code>.</li>
+<li>Create an R2 API token with <strong>Object Read &amp; Write</strong> on that bucket only.</li>
+<li>
+<p>In the GitHub repository, create the environment <code>firmware</code> with:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Kind</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>R2_ACCESS_KEY_ID</code></td>
+<td>secret</td>
+<td>Access key ID of the token</td>
+</tr>
+<tr>
+<td><code>R2_SECRET_ACCESS_KEY</code></td>
+<td>secret</td>
+<td>Secret access key of the token</td>
+</tr>
+<tr>
+<td><code>R2_ACCOUNT_ID</code></td>
+<td>variable</td>
+<td>Cloudflare account ID</td>
+</tr>
+<tr>
+<td><code>R2_BUCKET</code></td>
+<td>variable</td>
+<td>Bucket name</td>
+</tr>
+<tr>
+<td><code>FIRMWARE_BASE_URL</code></td>
+<td>variable</td>
+<td>The bucket's custom domain, for example <code>https://otbr-fw.puvvadi.net</code></td>
+</tr>
+</tbody>
+</table>
+</li>
+<li>
+<p>Set <code>data-firmware-base-url</code> in <code>docs/install.md</code> to the same URL.</p>
+</li>
+</ol>
 
 
 
@@ -1747,8 +1903,10 @@ commit that should ship.</p>
       <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["navigation.tabs","navigation.sections","navigation.top","navigation.footer","navigation.indexes","search.suggest","search.highlight","content.code.copy","content.action.edit","toc.follow"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
     
     
-      <script src="../assets/javascripts/bundle.40ef154a.min.js"></script>
+      <script src="../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../javascripts/installer.js"></script>
       
     
   </body>

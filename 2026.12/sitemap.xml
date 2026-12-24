@@ -1,75 +1,78 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/boards/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/boards/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/boards/diy/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/boards/diy/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/boards/esp-thread-br-v1.2/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/boards/esp-thread-br-v1.2/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/boards/esp32s3-devkitc-esp32h2-devkitm/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/boards/esp32s3-devkitc-esp32h2-devkitm/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/changelog/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/changelog/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/board/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/board/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/esp_idf/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/esp_idf/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/ota/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/ota/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/otbr/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/otbr/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/secrets/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/secrets/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/thread/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/thread/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/components/wifi/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/components/wifi/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/contributing/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/contributing/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/command-line/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/guides/command-line/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/dashboard/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/guides/dashboard/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/getting-started/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/guides/getting-started/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/installing/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/guides/installing/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/troubleshooting/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/guides/troubleshooting/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/guides/updating/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/guides/updating/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/reference/builder-api/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/install/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/reference/compose/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/reference/builder-api/</loc>
       </url>
       <url>
-        <loc>https://kdpuvvadi.github.io/otbr-builder/2026.12/reference/router-api/</loc>
+        <loc>https://otbr.puvvadi.net/2026.12/reference/compose/</loc>
+      </url>
+      <url>
+        <loc>https://otbr.puvvadi.net/2026.12/reference/router-api/</loc>
       </url>
 </urlset>
