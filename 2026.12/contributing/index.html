@@ -236,6 +236,8 @@
       
         
       
+        
+      
     
     
     
@@ -481,6 +483,8 @@
       
         
       
+        
+      
     
     
     
@@ -540,6 +544,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/command-line/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command line
 
     
   </span>
@@ -1542,28 +1573,32 @@
 </thead>
 <tbody>
 <tr>
-<td><code>builder/</code></td>
-<td>Dashboard (Flask), config schema and loader, wizard, <code>build.sh</code>, Dockerfile</td>
+<td><code>otbr_builder/</code></td>
+<td>The Python package: dashboard (Flask), config schema and loader, wizard, firmware build (<code>firmware.py</code>), <code>esp-otbr-builder</code> command (<code>cli.py</code>)</td>
 </tr>
 <tr>
-<td><code>builder/boards/</code></td>
+<td><code>otbr_builder/boards/</code></td>
 <td>Board presets</td>
 </tr>
 <tr>
-<td><code>builder/chips.py</code></td>
+<td><code>otbr_builder/chips.py</code></td>
 <td>Chip GPIO tables and ESP-IDF minimums</td>
 </tr>
 <tr>
-<td><code>firmware/</code></td>
-<td>Pinned esp-thread-br version, patch, and ESP-IDF versions (<code>idf.yaml</code>)</td>
-</tr>
-<tr>
-<td><code>components/otbr_ota/</code></td>
-<td>The router's OTA endpoint and live log</td>
+<td><code>otbr_builder/sources/</code></td>
+<td>Pinned esp-thread-br version and patch, ESP-IDF versions (<code>idf.yaml</code>), and the router's OTA component (<code>components/otbr_ota/</code>)</td>
 </tr>
 <tr>
 <td><code>docs/</code></td>
 <td>This site</td>
+</tr>
+<tr>
+<td><code>pyproject.toml</code></td>
+<td>The <code>esp-otbr-builder</code> package (version from <code>VERSION</code>)</td>
+</tr>
+<tr>
+<td><code>Dockerfile</code></td>
+<td>The container image: the same package, plus the tools ESP-IDF needs</td>
 </tr>
 <tr>
 <td><code>compose.yaml</code></td>
@@ -1577,15 +1612,16 @@
 </table>
 <h2 id="run-locally">Run locally<a class="headerlink" href="#run-locally" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </span>.venv
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>.venv/bin/pip<span class="w"> </span>install<span class="w"> </span>pyyaml<span class="w"> </span>jsonschema<span class="w"> </span>flask<span class="w"> </span>waitress<span class="w"> </span>zeroconf<span class="w"> </span>pytest
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>.venv/bin/pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>pytest
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>.venv/bin/pytest
-<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nv">OTBR_CONFIG</span><span class="o">=</span>/tmp/cfg<span class="w"> </span><span class="nv">OTBR_DATA</span><span class="o">=</span>/tmp/data<span class="w"> </span>.venv/bin/python<span class="w"> </span>-m<span class="w"> </span>builder.app<span class="w">   </span><span class="c1"># http://localhost:8090</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>.venv/bin/esp-otbr-builder<span class="w"> </span>dashboard<span class="w"> </span>/tmp/cfg<span class="w"> </span>--data<span class="w"> </span>/tmp/data<span class="w">   </span><span class="c1"># http://localhost:8090</span>
 </code></pre></div>
-<p>Building firmware needs the container (ESP-IDF and its tools). To run a server from a checkout:</p>
+<p>Firmware builds run on Linux, macOS and Windows; the first one downloads ESP-IDF and its tools. To run a
+server from a checkout with the container:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>./scripts/deploy_builder.sh<span class="w"> </span>--source<span class="w">    </span><span class="c1"># OTBR_BUILDER_HOST=root@host</span>
 </code></pre></div>
 <h2 id="add-a-board">Add a board<a class="headerlink" href="#add-a-board" title="Permanent link">&para;</a></h2>
-<p>Add <code>builder/boards/&lt;id&gt;.yaml</code> with <code>title</code>, <code>description</code>, <code>docs_url</code>, <code>host</code>, <code>rcp</code> and <code>uart</code>
+<p>Add <code>otbr_builder/boards/&lt;id&gt;.yaml</code> with <code>title</code>, <code>description</code>, <code>docs_url</code>, <code>host</code>, <code>rcp</code> and <code>uart</code>
 (see the existing presets), and a page under <code>docs/boards/</code>.</p>
 <h2 id="docs">Docs<a class="headerlink" href="#docs" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>-r<span class="w"> </span>docs/requirements.txt
