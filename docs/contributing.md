@@ -7,7 +7,8 @@
 | `otbr_builder/` | The Python package: dashboard (Flask), config schema and loader, wizard, firmware build (`firmware.py`), `esp-otbr-builder` command (`cli.py`) |
 | `otbr_builder/boards/` | Board presets |
 | `otbr_builder/chips.py` | Chip GPIO tables and ESP-IDF minimums |
-| `otbr_builder/sources/` | Pinned esp-thread-br version and patch, ESP-IDF versions (`idf.yaml`), and the router's OTA component (`components/otbr_ota/`) |
+| `otbr_builder/sources/` | Pinned esp-thread-br version and patch, ESP-IDF versions (`idf.yaml`), and the router's own components (`components/otbr_ota/`, `components/otbr_improv/`) |
+| `otbr_builder/release.py` | Release images for the browser installer |
 | `docs/` | This site |
 | `pyproject.toml` | The `esp-otbr-builder` package (version from `VERSION`) |
 | `Dockerfile` | The container image: the same package, plus the tools ESP-IDF needs |
@@ -56,3 +57,32 @@ Versions are `YYYY.MM.N`, stored in `VERSION`. Every push to `main`:
 
 Pushes that keep `VERSION` release nothing; they update the `dev` docs. Bump `VERSION` in the
 commit that should ship.
+
+A new release also builds one image per board preset (`python -m otbr_builder.release`), attaches
+the `.bin` files to the GitHub release and copies them to Cloudflare R2 for the browser installer:
+
+```
+firmware/index.json                                   releases, newest first (no-cache)
+firmware/<version>/<board>/otbr-<board>-<version>.bin  merged image, flashed at offset 0
+firmware/<version>/<board>/manifest.json               ESP Web Tools manifest
+```
+
+### Firmware hosting setup
+
+Done once, for the `publish` job in `release.yml`:
+
+1. Create an R2 bucket and connect a custom domain to it (public access through that domain).
+2. Allow the docs site to read it: `npx wrangler r2 bucket cors set <bucket> --file scripts/r2_cors.json`.
+   Add your docs domain there if it isn't `https://otbr.puvvadi.net`.
+3. Create an R2 API token with **Object Read & Write** on that bucket only.
+4. In the GitHub repository, create the environment `firmware` with:
+
+    | Name | Kind | Value |
+    | --- | --- | --- |
+    | `R2_ACCESS_KEY_ID` | secret | Access key ID of the token |
+    | `R2_SECRET_ACCESS_KEY` | secret | Secret access key of the token |
+    | `R2_ACCOUNT_ID` | variable | Cloudflare account ID |
+    | `R2_BUCKET` | variable | Bucket name |
+    | `FIRMWARE_BASE_URL` | variable | The bucket's custom domain, for example `https://otbr-fw.puvvadi.net` |
+
+5. Set `extra.firmware_base_url` in `mkdocs.yml` to the same URL.
