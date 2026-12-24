@@ -85,10 +85,11 @@ def package(board_id, device, build_dir, out, version, run=subprocess.run):
     return info
 
 
-def update_index(index, folder, version, date):
+def update_index(index, folder, version, date, dev=False):
     """Put the release in ``folder`` (one <board>/board.json each) at the top of the installer's index.
 
-    The index lists releases newest first; manifest paths are relative to the index.
+    The index lists releases newest first; manifest paths are relative to the index. A dev build replaces
+    ``index["dev"]`` instead and lives under dev/, overwritten by the next one.
     """
     infos = sorted((json.loads(p.read_text()) for p in Path(folder).glob("*/board.json")), key=lambda i: i["board"])
     if not infos:
@@ -96,10 +97,12 @@ def update_index(index, folder, version, date):
     entry = {
         "version": version, "idf": infos[0]["idf_version"], "date": date,
         "boards": [{"id": i["board"], "title": i["title"], "chip": i["host_chip"],
-                    "manifest": f"{version}/{i['slug']}/manifest.json"} for i in infos],
+                    "manifest": f"{'dev' if dev else version}/{i['slug']}/manifest.json"} for i in infos],
     }
+    if dev:
+        return {**index, "dev": entry}
     releases = [r for r in index.get("releases", []) if r.get("version") != version]
-    return {"releases": [entry, *releases]}
+    return {**index, "releases": [entry, *releases]}
 
 
 def build_release(board_id, out, version=paths.VERSION):
@@ -124,6 +127,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, default=Path("dist/firmware"), help="folder for <board>/ (default: %(default)s)")
     parser.add_argument("--version", default=paths.VERSION, help="version in the file names (default: %(default)s)")
     parser.add_argument("--index", type=Path, help="add the images in --out to this index.json (created if missing)")
+    parser.add_argument("--dev", action="store_true", help="with --index: list the images as the dev build")
     args = parser.parse_args(argv)
     if args.list:
         print(json.dumps(sorted(boards.load_all())))
@@ -131,7 +135,8 @@ def main(argv=None):
     if args.index:
         index = json.loads(args.index.read_text()) if args.index.is_file() else {}
         try:
-            index = update_index(index, args.out, args.version, datetime.now(timezone.utc).date().isoformat())
+            index = update_index(index, args.out, args.version, datetime.now(timezone.utc).date().isoformat(),
+                                 args.dev)
         except ReleaseError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1

@@ -64,6 +64,17 @@ def test_index_puts_the_release_first_and_replaces_a_rerun(tmp_path):
                                 "manifest": "2026.12.8/esp32s3-devkitc-esp32h2-devkitm/manifest.json"}
 
 
+def test_a_dev_build_replaces_the_dev_entry_and_keeps_the_releases(tmp_path):
+    (tmp_path / "b").mkdir()
+    (tmp_path / "b" / "board.json").write_text(json.dumps(
+        {"board": "b", "slug": "b", "title": "B", "host_chip": "esp32s3", "idf_version": "v6.1.1"}))
+    old = {"releases": [{"version": "2026.12.8", "boards": []}], "dev": {"version": "dev-old"}}
+    index = release.update_index(old, tmp_path, "dev-abc1234", "2026-12-24", dev=True)
+    assert index["releases"] == old["releases"]
+    assert index["dev"]["version"] == "dev-abc1234" and index["dev"]["boards"][0]["manifest"] == "dev/b/manifest.json"
+    assert release.update_index(index, tmp_path, "2026.12.9", "2026-12-25")["dev"] == index["dev"]
+
+
 def test_index_command_creates_a_missing_file(tmp_path):
     (tmp_path / "b").mkdir()
     (tmp_path / "b" / "board.json").write_text(json.dumps(
