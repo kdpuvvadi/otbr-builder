@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/dev/reference/router-api/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/dev/reference/router-api/">
       
       
       
@@ -227,6 +227,8 @@
   
     
       
+      
+        
       
         
       
@@ -487,6 +489,8 @@
       
         
       
+        
+      
     
     
     
@@ -546,6 +550,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1329,6 +1360,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#post-otakey" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        POST /ota/key
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#get-log" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1509,6 +1551,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#post-otakey" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        POST /ota/key
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#get-log" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1593,6 +1646,18 @@ without <a href="../../components/ota/"><code>ota.key</code></a> and no key set 
 <td>key</td>
 <td>Live device log</td>
 </tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/ota/key</code></td>
+<td>key</td>
+<td>Set the OTA key (request body)</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/ota/key</code></td>
+<td>key</td>
+<td>Remove the OTA key; the router is open again</td>
+</tr>
 </tbody>
 </table>
 <h2 id="get-otastatus">GET /ota/status<a class="headerlink" href="#get-otastatus" title="Permanent link">&para;</a></h2>
@@ -1634,6 +1699,15 @@ ESPHome-style. The router writes it to its spare partitions and reboots into the
 <h2 id="post-otaupdate">POST /ota/update<a class="headerlink" href="#post-otaupdate" title="Permanent link">&para;</a></h2>
 <p>The body is an <code>http://</code> or <code>https://</code> URL; the router downloads the image from it. Older
 builders used this; current ones use <code>/ota/upload</code>.</p>
+<h2 id="post-otakey">POST /ota/key<a class="headerlink" href="#post-otakey" title="Permanent link">&para;</a></h2>
+<p>The body is the new key: 32 to 128 characters of <code>A-Z a-z 0-9 _ -</code>. An open router takes it
+without a key, which is how <a href="../../guides/command-line/#adopt"><code>adopt</code></a> locks one; after that,
+changing it needs the current key. The router keeps only the key's SHA-256, in NVS, so it survives
+reboots and installs of open images. <code>DELETE /ota/key</code> with the current key removes it.</p>
+<p>Firmware built with <a href="../../components/ota/"><code>ota.key</code></a> has the key compiled in and answers both
+with <code>409</code>; install a build with the new key instead.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>--data<span class="w"> </span><span class="s2">"</span><span class="nv">$NEW_KEY</span><span class="s2">"</span><span class="w"> </span>http://&lt;router&gt;:8081/ota/key
+</code></pre></div>
 <h2 id="get-log">GET /log<a class="headerlink" href="#get-log" title="Permanent link">&para;</a></h2>
 <p>The firmware keeps its recent log output in a ring buffer (8 KB by default). <code>since</code> is a byte
 offset into the log stream:</p>
@@ -1771,6 +1845,8 @@ offset into the log stream:</p>
     
       <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../../javascripts/installer.js"></script>
       
     
   </body>

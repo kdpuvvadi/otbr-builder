@@ -12,12 +12,12 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/dev/guides/command-line/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/dev/guides/command-line/">
       
       
       
       
-        <link rel="prev" href="../getting-started/">
+        <link rel="prev" href="../../install/">
       
       
         <link rel="next" href="../dashboard/">
@@ -229,6 +229,8 @@
   
     
       
+      
+        
       
         
       
@@ -489,6 +491,8 @@
       
         
       
+        
+      
     
     
     
@@ -551,6 +555,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -711,6 +742,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         <code>logs</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adopt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>adopt</code>
       </span>
     </span>
   </a>
@@ -1637,6 +1679,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#adopt" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>adopt</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#dashboard" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1769,8 +1822,17 @@ Install once like this; the new firmware carries the key from <code>secrets.yaml
 <p>Follows the router's live log with the config's OTA key, and reconnects when the router reboots.
 Lines are coloured by log level; <code>--no-color</code> (or the <code>NO_COLOR</code> variable) turns that off. Press
 Ctrl-C to stop. <code>--baud</code> sets the serial speed (default <code>115200</code>).</p>
+<h3 id="adopt"><code>adopt</code><a class="headerlink" href="#adopt" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>esp-otbr-builder<span class="w"> </span>adopt<span class="w"> </span>living-room.yaml
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>esp-otbr-builder<span class="w"> </span>adopt<span class="w"> </span>living-room.yaml<span class="w"> </span>--key<span class="w"> </span>OLD_KEY<span class="w">   </span><span class="c1"># replace a key the router already uses</span>
+</code></pre></div>
+<p>Locks a router that runs without an OTA key, for example one flashed from the browser, with the
+config's <code>ota.key</code>. From then on installs and logs need that key. The config needs <code>otbr.address</code>
+and <code>ota.key</code> (keep the key in <code>secrets.yaml</code>). If the router already uses the same key, nothing
+changes. If it uses another key, pass that one with <code>--key</code>. Routers built with a key compiled in
+change keys by installing a build with the new key instead: <code>flash --ota --key OLD_KEY</code>.</p>
 <h3 id="dashboard"><code>dashboard</code><a class="headerlink" href="#dashboard" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>esp-otbr-builder<span class="w"> </span>dashboard<span class="w"> </span>./config<span class="w"> </span>--port<span class="w"> </span><span class="m">8090</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>esp-otbr-builder<span class="w"> </span>dashboard<span class="w"> </span>./config<span class="w"> </span>--port<span class="w"> </span><span class="m">8090</span>
 </code></pre></div>
 <p>Runs the <a href="../dashboard/">dashboard</a> for the configs in a folder. <code>--data</code> and <code>--idf-root</code> choose
 where builds and ESP-IDF go, and <code>--host</code> the address to listen on. The container runs this
@@ -1822,7 +1884,7 @@ same folder as <code>OTBR_HOME</code>.</p>
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../getting-started/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Getting started">
+          <a href="../../install/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Install from the browser">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
@@ -1832,7 +1894,7 @@ same folder as <code>OTBR_HOME</code>.</p>
                 Previous
               </span>
               <div class="md-ellipsis">
-                Getting started
+                Install from the browser
               </div>
             </div>
           </a>
@@ -1911,6 +1973,8 @@ same folder as <code>OTBR_HOME</code>.</p>
     
       <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../../javascripts/installer.js"></script>
       
     
   </body>

@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/dev/guides/dashboard/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/dev/guides/dashboard/">
       
       
       
@@ -229,6 +229,8 @@
   
     
       
+      
+        
       
         
       
@@ -489,6 +491,8 @@
       
         
       
+        
+      
     
     
     
@@ -551,6 +555,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1695,6 +1726,11 @@ here, and <strong>Generate OTA key</strong> creates a random key. See <a href=".
 <p><strong>Discover border routers</strong> browses mDNS for border routers on the LAN. Each result shows its IP
 address, whether it has the OTA endpoint (and which firmware version it runs), and whether a
 device config already uses that address.</p>
+<p>Routers flashed without an OTA key, for example from the browser installer, are marked <strong>open</strong>:
+anyone on the network can install firmware on them. <strong>Adopt</strong> locks one. It uses the config that
+points at that address, or asks for a name and creates a config with a generated key in
+<code>secrets.yaml</code>. The new config assumes the ESP Thread Border Router board; change <code>board</code> before
+the first install if yours differs.</p>
 <h2 id="builder-updates">Builder updates<a class="headerlink" href="#builder-updates" title="Permanent link">&para;</a></h2>
 <p>When a newer builder release is published, a banner appears above the device list and the menu
 button gets a dot. <strong>What's new</strong> shows the release notes and the update command. See
@@ -1825,6 +1861,8 @@ button gets a dot. <strong>What's new</strong> shows the release notes and the u
     
       <script src="../../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../../javascripts/installer.js"></script>
       
     
   </body>

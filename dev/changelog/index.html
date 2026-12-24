@@ -12,7 +12,7 @@
       
       
       
-        <link rel="canonical" href="https://kdpuvvadi.github.io/otbr-builder/dev/changelog/">
+        <link rel="canonical" href="https://otbr.puvvadi.net/dev/changelog/">
       
       
       
@@ -227,6 +227,8 @@
   
     
       
+      
+        
       
         
       
@@ -487,6 +489,8 @@
       
         
       
+        
+      
     
     
     
@@ -546,6 +550,33 @@
     
   
   Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install from the browser
 
     
   </span>
@@ -1593,6 +1624,15 @@
 <ul>
 <li><strong><code>ota.key</code> is optional.</strong> Without it the router is open: it takes installs and log requests from
   anyone on the network, and <code>validate</code> warns about it. <code>/ota/status</code> reports <code>locked</code>.</li>
+<li><strong>Adopt:</strong> <code>esp-otbr-builder adopt &lt;config&gt;</code>, or <strong>Adopt</strong> in the dashboard's discovery list,
+  locks an open router with the config's <code>ota.key</code>. The router stores the key in NVS.</li>
+<li><strong>Improv serial:</strong> a router without <code>wifi.ssid</code> also takes Wi-Fi details over USB with
+  <a href="https://www.improv-wifi.com/serial/">Improv</a>, next to the setup access point. Turn it off with
+  <code>wifi: {improv: false}</code>.</li>
+<li><strong>Release images:</strong> every release attaches a ready-made image for each board preset, with no
+  Wi-Fi details and no OTA key. Flash it, set up Wi-Fi, then adopt it with the builder.</li>
+<li><strong><a href="../install/">Install from the browser</a>:</strong> pick a version and a board and flash the release
+  image over USB with ESP Web Tools, then connect it to Wi-Fi over Improv.</li>
 </ul>
 <h2 id="2026127">2026.12.7<a class="headerlink" href="#2026127" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1756,6 +1796,8 @@
     
       <script src="../assets/javascripts/bundle.3509a7a6.min.js"></script>
       
+      
+        <script src="../javascripts/installer.js"></script>
       
     
   </body>
