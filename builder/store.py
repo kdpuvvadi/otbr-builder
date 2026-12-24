@@ -6,10 +6,17 @@ import re
 import threading
 
 from .config import NAME_RE, SECRET_NAME_RE, load_secrets
-from .paths import CONFIG
+from . import paths
 
+CONFIG = paths.CONFIG
 SECRETS_FILE = "secrets.yaml"
 _lock = threading.Lock()
+
+
+@paths.on_configure
+def _paths_changed():
+    global CONFIG
+    CONFIG = paths.CONFIG
 
 
 def config_dir():
