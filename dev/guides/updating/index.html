@@ -1535,8 +1535,9 @@ until the next release. <strong>Check for updates</strong> in the main menu chec
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>docker<span class="w"> </span>compose<span class="w"> </span>pull
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
 </code></pre></div>
-<p>Configs, secrets and builds are kept. Routers don't change until you install new firmware; after
-an update, their cards show <em>update available</em> because new builds carry the new version.</p>
+<p>Configs, secrets and builds are kept. Routers don't change until you install new firmware: after
+a builder update, every router running firmware from the previous release shows <em>update
+available</em>, and <strong>Update</strong> rebuilds its firmware with the new release and installs it over Wi-Fi.</p>
 <h2 id="pin-a-version">Pin a version<a class="headerlink" href="#pin-a-version" title="Permanent link">&para;</a></h2>
 <p>To stay on one release, set it in <code>.env</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nv">OTBR_VERSION</span><span class="o">=</span><span class="m">2026</span>.12.4

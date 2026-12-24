@@ -1600,9 +1600,15 @@ since the last successful build, the builder reuses that build instead of compil
 already runs it, the install stops with <em>already up to date</em>.</p>
 <h2 id="firmware-versions">Firmware versions<a class="headerlink" href="#firmware-versions" title="Permanent link">&para;</a></h2>
 <p>Firmware is versioned <code>&lt;builder release&gt;-&lt;ESP-IDF version&gt;</code>, for example <code>2026.12.4-v6.1.1</code>.
-The router reports it at <code>GET /ota/status</code>. Because a config change keeps the same version, the
-dashboard also compares the latest build with the build last installed to decide whether an
-update is pending.</p>
+The router reports it at <code>GET /ota/status</code>. A device shows <em>update available</em> when:</p>
+<ul>
+<li>the router runs firmware from a different builder release than the one you're running (after
+  you <a href="../updating/">update the builder</a>), or</li>
+<li>the latest build differs from the build last installed on the router (after a config change).</li>
+</ul>
+<p>Click <strong>Update</strong> on the card or in the side panel to build and install over Wi-Fi in one step.
+Builds are only reused within the same builder release, so after a builder update <strong>Update</strong>
+always compiles fresh firmware.</p>
 <h2 id="ota-keys">OTA keys<a class="headerlink" href="#ota-keys" title="Permanent link">&para;</a></h2>
 <p>Each device has an OTA key, normally <code>!secret &lt;name&gt;_ota_key</code>. Only its SHA-256 hash is compiled
 into the firmware; the router checks the <code>Authorization: Bearer &lt;key&gt;</code> header against it.</p>
