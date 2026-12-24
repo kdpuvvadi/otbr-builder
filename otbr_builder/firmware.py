@@ -233,6 +233,9 @@ class Idf:
         self.path = self.root / f"esp-idf-{version}"
         self.tools_path = Path(tools_path or os.environ.get("IDF_TOOLS_PATH") or self.root.parent / "tools")
         self.env = {**os.environ, "IDF_PATH": str(self.path), "IDF_TOOLS_PATH": str(self.tools_path)}
+        # build.py sets PYTHONPATH so this script finds its package. When installed, that is the builder's whole
+        # site-packages, whose newer packages would shadow the ones IDF pins in its own environment.
+        self.env.pop("PYTHONPATH", None)
         # The interpreter for idf.py comes from the Python environment IDF installs.
         self.python = None
 
@@ -265,6 +268,18 @@ class Idf:
         # cmake and ninja are install-on-request on Linux; this is a no-op once present.
         self.idf_tools("install", "cmake", "ninja")
         self.activate()
+        # A kept Python environment (the image's /opt/esp volume) can miss packages or hold some outside IDF's
+        # constraints, for example one set up while PYTHONPATH leaked in. idf.py then refuses to start.
+        if not self.python_env_ok():
+            log(f"ESP-IDF {self.version}'s Python packages don't match its requirements; reinstalling them")
+            self.idf_tools("install-python-env")
+            if not self.python_env_ok():
+                self.idf_tools("install-python-env", "--reinstall")
+
+    def python_env_ok(self):
+        command = [self.python, self.path / "tools" / "idf_tools.py", "check-python-dependencies"]
+        return subprocess.run([str(c) for c in command], env=self.env, cwd=self.path,
+                              capture_output=True).returncode == 0
 
     def idf_tools(self, *args, capture_output=False):
         command = [sys.executable, self.path / "tools" / "idf_tools.py", *args]
