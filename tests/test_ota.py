@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from builder import ota
+from otbr_builder import ota
 
 KEY = "k" * 40
 

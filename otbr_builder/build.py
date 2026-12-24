@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import config, paths
 from .ota import key_sha256
-from .paths import PACKAGE, REPO, VERSION
+from .paths import PACKAGE, SOURCES, VERSION
 
 FIRMWARE_SCRIPT = PACKAGE / "firmware.py"
 BUILD_ID_RE = re.compile(r"^\d{8}-\d{6}$")
@@ -105,18 +105,17 @@ def prune_builds(root, protected=()):
 # ---------- what goes into a build ----------
 
 def sources_digest():
-    """Digest of everything in the repo that goes into the firmware besides the device config."""
+    """Digest of everything in the package that goes into the firmware besides the device config."""
     h = hashlib.sha256(VERSION.encode())
-    paths = [REPO / "firmware" / "esp-thread-br.ref", REPO / "firmware" / "esp-thread-br.patch", FIRMWARE_SCRIPT]
-    paths += sorted(p for p in (REPO / "components").rglob("*") if p.is_file())
-    for path in paths:
-        h.update(str(path.relative_to(REPO) if path.is_relative_to(REPO) else path.name).encode())
+    files = [FIRMWARE_SCRIPT, *sorted(p for p in SOURCES.rglob("*") if p.is_file() and p.name != "idf.yaml")]
+    for path in files:
+        h.update(str(path.relative_to(PACKAGE)).encode())
         h.update(path.read_bytes())
     return h.hexdigest()
 
 
 def device_inputs(device, version=""):
-    etbr_ref = (REPO / "firmware" / "esp-thread-br.ref").read_text().strip()
+    etbr_ref = (SOURCES / "esp-thread-br.ref").read_text().strip()
     return config.build_inputs(device, version, etbr_ref, sources_digest())
 
 
@@ -158,9 +157,9 @@ def prepare_build(root, device, mode, rebuild_rcp=False, clean=False):
 
 
 def build_command(out, meta):
-    """The command that builds the firmware (builder/firmware.py), run as a child process."""
+    """The command that builds the firmware (firmware.py), run as a child process."""
     command = [sys.executable, "-m", f"{__package__}.firmware", str(out / BUILD_INPUTS_FILE), str(out),
-               "--repo", str(paths.REPO), "--data", str(paths.DATA), "--idf-root", str(paths.IDF_ROOT)]
+               "--sources", str(SOURCES), "--data", str(paths.DATA), "--idf-root", str(paths.IDF_ROOT)]
     if meta["rebuild_rcp"]:
         command.append("--rebuild-rcp")
     if meta["clean"]:

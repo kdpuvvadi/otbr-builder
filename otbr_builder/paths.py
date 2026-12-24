@@ -1,15 +1,36 @@
 import os
 from pathlib import Path
 
+import platformdirs
+
 PACKAGE = Path(__file__).resolve().parent
-REPO = Path(os.environ.get("OTBR_REPO", PACKAGE.parent))
-DATA = Path(os.environ.get("OTBR_DATA", "/data"))
-CONFIG = Path(os.environ.get("OTBR_CONFIG", "/config"))
-IDF_ROOT = Path(os.environ.get("OTBR_IDF_ROOT", "/opt/esp/idf"))
+# The pinned esp-thread-br ref and patch, the ESP-IDF versions and the router's OTA component. Part of the package.
+SOURCES = PACKAGE / "sources"
 BOARDS = PACKAGE / "boards"
 SCHEMA = PACKAGE / "schema" / "otbr.schema.json"
-IDF_FILE = REPO / "firmware" / "idf.yaml"
-VERSION = (REPO / "VERSION").read_text().strip() if (REPO / "VERSION").is_file() else "dev"
+IDF_FILE = SOURCES / "idf.yaml"
+
+
+def _version():
+    # In the wheel VERSION sits inside the package; in a checkout it is next to it.
+    for path in (PACKAGE / "VERSION", PACKAGE.parent / "VERSION"):
+        if path.is_file():
+            return path.read_text().strip()
+    return "dev"
+
+
+VERSION = _version()
+
+
+def home():
+    """The folder for caches shared by every config: ESP-IDF, toolchains, RCP builds, esp-thread-br sources."""
+    return Path(os.environ.get("OTBR_HOME") or platformdirs.user_cache_dir("esp-otbr-builder", appauthor=False,
+                                                                           opinion=False))
+
+
+DATA = Path(os.environ.get("OTBR_DATA") or home())
+CONFIG = Path(os.environ.get("OTBR_CONFIG", "/config"))
+IDF_ROOT = Path(os.environ.get("OTBR_IDF_ROOT") or home() / "idf")
 
 _listeners = []
 

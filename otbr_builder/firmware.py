@@ -1,9 +1,9 @@
 """Build one device: the RCP (ot_rcp for the configured radio chip) and the border router host firmware.
 
-Runs the same on Linux, macOS and Windows. It is a program of its own (``python -m builder.firmware``), so the
+Runs the same on Linux, macOS and Windows. It is a program of its own (``python -m otbr_builder.firmware``), so the
 dashboard and the command line run it as a child process and stream its output.
 
-    python -m builder.firmware <inputs.json> <out_dir> [--rebuild-rcp] [--clean] [--repo DIR] [--data DIR] [--idf-root DIR]
+    python -m otbr_builder.firmware <inputs.json> <out_dir> [--rebuild-rcp] [--clean] [--sources DIR] [--data DIR] [--idf-root DIR]
 
 inputs.json comes from config.build_inputs(); <out_dir>/ota_token holds the OTA key.
 This module does not import the rest of the package.
@@ -336,9 +336,9 @@ def apply_patch(patch_file, root):
         raise BuildError(f"could not apply {Path(patch_file).name}")
 
 
-def fetch_sources(repo, data):
-    """esp-thread-br at the pinned ref with firmware/esp-thread-br.patch applied. Returns its directory."""
-    ref = read_text(repo / "firmware" / "esp-thread-br.ref").strip()
+def fetch_sources(sources, data):
+    """esp-thread-br at the pinned ref with esp-thread-br.patch applied. Returns its directory."""
+    ref = read_text(sources / "esp-thread-br.ref").strip()
     src_root = Path(data) / "src"
     src = src_root / f"esp-thread-br-{ref}"
     if not src.is_dir():
@@ -350,10 +350,10 @@ def fetch_sources(repo, data):
         untar_stripped(f"https://codeload.github.com/espressif/esp-thread-br/tar.gz/{ref}", tmp)
         os.replace(tmp, src)
     # Patched once per (ref, patch) so synced files keep their mtimes and ninja only rebuilds what changed.
-    patch_file = repo / "firmware" / "esp-thread-br.patch"
+    patch_file = sources / "esp-thread-br.patch"
     patched = Path(f"{src}-p{hashlib.sha256(patch_file.read_bytes()).hexdigest()[:12]}")
     if not patched.is_dir():
-        log("Applying firmware/esp-thread-br.patch")
+        log("Applying esp-thread-br.patch")
         tmp = Path(str(patched) + ".tmp")
         rmtree(tmp)
         shutil.copytree(src, tmp)
@@ -365,7 +365,7 @@ def fetch_sources(repo, data):
     return patched
 
 
-def build_host(idf, inputs, out, rebuild_clean, repo, data, rcp_dir, patched):
+def build_host(idf, inputs, out, rebuild_clean, sources, data, rcp_dir, patched):
     device, idf_ver, chip = inputs["device"], inputs["idf_version"], inputs["host_chip"]
     work = Path(data) / "work" / f"{device}-{idf_ver}"
     br = work / "esp-thread-br" / "examples" / "basic_thread_border_router"
@@ -374,7 +374,7 @@ def build_host(idf, inputs, out, rebuild_clean, repo, data, rcp_dir, patched):
     (work / "secrets").mkdir(parents=True, exist_ok=True)
     os.chmod(work / "secrets", 0o700)
     sync_tree(patched, work / "esp-thread-br", keep=KEEP)
-    sync_tree(repo / "components" / "otbr_ota", work / "components" / "otbr_ota")
+    sync_tree(sources / "components" / "otbr_ota", work / "components" / "otbr_ota")
     # Kept between builds (the same key is in secrets.yaml): recreating it would force a CMake reconfigure.
     put(work / "secrets" / "ota_token", (out / "ota_token").read_bytes(), 0o600)
     if rebuild_clean:
@@ -427,34 +427,35 @@ def publish(br, out):
     log(f"BUILD_OK {(out / 'ota_with_rcp_image').stat().st_size} byte OTA image")
 
 
-def build(inputs, out, repo, data, idf_root, rebuild_rcp=False, clean=False, tools_path=None):
+def build(inputs, out, sources, data, idf_root, rebuild_rcp=False, clean=False, tools_path=None):
     """Build the firmware described by ``inputs`` (a dict from config.build_inputs()) into the directory ``out``."""
-    out, repo, data = Path(out), Path(repo), Path(data)
+    out, sources, data = Path(out), Path(sources), Path(data)
     idf = Idf(idf_root, inputs["idf_version"], [inputs["host_chip"], inputs["rcp_chip"]], tools_path)
     idf.install()
     idf.idf_py("--version")
     rcp_dir = data / "rcp" / f"{inputs['rcp_chip']}-{inputs['rcp_cache_key']}" / "ot_rcp"
     build_rcp(idf, inputs, rcp_dir, rebuild_rcp)
-    patched = fetch_sources(repo, data)
-    br = build_host(idf, inputs, out, clean, repo, data, rcp_dir, patched)
+    patched = fetch_sources(sources, data)
+    br = build_host(idf, inputs, out, clean, sources, data, rcp_dir, patched)
     publish(br, out)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python -m builder.firmware", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(prog="python -m otbr_builder.firmware", description=__doc__.split("\n\n")[0])
     parser.add_argument("inputs", help="build inputs (JSON)")
     parser.add_argument("out", help="directory for the result; holds ota_token")
     parser.add_argument("--rebuild-rcp", action="store_true", help="build the RCP even if a cached build exists")
     parser.add_argument("--clean", action="store_true", help="remove the build cache and managed components first")
-    parser.add_argument("--repo", default=os.environ.get("OTBR_REPO"), help="folder with firmware/ and components/")
+    parser.add_argument("--sources", default=str(Path(__file__).resolve().parent / "sources"),
+                        help="folder with esp-thread-br.ref, esp-thread-br.patch and components/ (default: the packaged one)")
     parser.add_argument("--data", default=os.environ.get("OTBR_DATA"), help="folder for sources and build caches")
     parser.add_argument("--idf-root", default=os.environ.get("OTBR_IDF_ROOT"), help="folder for ESP-IDF releases")
     args = parser.parse_args(argv)
-    missing = [name for name in ("repo", "data", "idf_root") if not getattr(args, name)]
+    missing = [name for name in ("data", "idf_root") if not getattr(args, name)]
     if missing:
         parser.error("missing " + ", ".join("--" + name.replace("_", "-") for name in missing))
     try:
-        build(json.loads(read_text(args.inputs)), args.out, args.repo, args.data, args.idf_root,
+        build(json.loads(read_text(args.inputs)), args.out, args.sources, args.data, args.idf_root,
               args.rebuild_rcp, args.clean)
     except BuildError as exc:
         print(f"== BUILD_FAILED {exc}", flush=True)

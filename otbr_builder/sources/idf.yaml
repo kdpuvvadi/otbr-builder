@@ -1,4 +1,4 @@
-# ESP-IDF versions for the pinned esp-thread-br (firmware/esp-thread-br.ref).
+# ESP-IDF versions for the pinned esp-thread-br (esp-thread-br.ref).
 # "recommended" is what device configs get with esp_idf.version: recommended (or no esp_idf block).
 recommended: v6.1.1
 minimum: v5.5

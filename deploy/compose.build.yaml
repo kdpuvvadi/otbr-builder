@@ -6,4 +6,4 @@ services:
     image: otbr-builder:local
     build:
       context: ./src
-      dockerfile: builder/Dockerfile
+      dockerfile: Dockerfile

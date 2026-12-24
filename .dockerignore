@@ -1,7 +1,8 @@
 *
 !VERSION
-!builder/
-!firmware/
-!components/
+!pyproject.toml
+!README.md
+!LICENSE
+!otbr_builder/
 **/__pycache__
 **/*.pyc

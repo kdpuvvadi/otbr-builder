@@ -3,9 +3,9 @@ import re
 
 import pytest
 
-from builder import app as app_mod
-from builder import build as build_mod
-from builder import idf_releases, migrate, paths, store
+from otbr_builder import app as app_mod
+from otbr_builder import build as build_mod
+from otbr_builder import idf_releases, migrate, paths, store
 
 
 @pytest.fixture

@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from builder import firmware
+from otbr_builder import firmware
 
 PATCH = """\
 diff --git a/examples/app/main.c b/examples/app/main.c
@@ -124,9 +124,9 @@ def test_set_rcp_baud(tmp_path):
 
 def test_fetch_sources_downloads_once_and_patches_once(tmp_path, monkeypatch):
     pytest.importorskip("patch_ng")
-    repo, data = tmp_path / "repo", tmp_path / "data"
-    write(repo / "firmware/esp-thread-br.ref", "abc123\n")
-    write(repo / "firmware/esp-thread-br.patch", PATCH)
+    sources, data = tmp_path / "sources", tmp_path / "data"
+    write(sources / "esp-thread-br.ref", "abc123\n")
+    write(sources / "esp-thread-br.patch", PATCH)
     calls = []
 
     def fake_untar(url, dest):
@@ -134,20 +134,20 @@ def test_fetch_sources_downloads_once_and_patches_once(tmp_path, monkeypatch):
         write(dest / "examples/app/main.c", "int a;\nint b;\n")
 
     monkeypatch.setattr(firmware, "untar_stripped", fake_untar)
-    patched = firmware.fetch_sources(repo, data)
+    patched = firmware.fetch_sources(sources, data)
     assert (patched / "examples/app/main.c").read_text() == "int a;\nint c;\n"
-    assert firmware.fetch_sources(repo, data) == patched and len(calls) == 1
+    assert firmware.fetch_sources(sources, data) == patched and len(calls) == 1
     assert calls[0].endswith("/tar.gz/abc123")
     # A new patch makes a new patched tree and removes the old one.
-    write(repo / "firmware/esp-thread-br.patch", PATCH.replace("int c", "int d"))
-    newer = firmware.fetch_sources(repo, data)
+    write(sources / "esp-thread-br.patch", PATCH.replace("int c", "int d"))
+    newer = firmware.fetch_sources(sources, data)
     assert newer != patched and not patched.exists() and len(calls) == 1
 
 
 def test_build_host_pins_the_files_that_change_rarely(tmp_path, monkeypatch):
     """The first configure writes version.txt and sdkconfig.builder; a repeat leaves them untouched."""
-    repo, data, out = tmp_path / "repo", tmp_path / "data", tmp_path / "out"
-    write(repo / "components/otbr_ota/CMakeLists.txt")
+    sources, data, out = tmp_path / "sources", tmp_path / "data", tmp_path / "out"
+    write(sources / "components/otbr_ota/CMakeLists.txt")
     write(out / "ota_token", "k" * 40)
     patched = tmp_path / "patched"
     write(patched / "examples/basic_thread_border_router/sdkconfig.defaults", "A=1\n")
@@ -160,7 +160,7 @@ def test_build_host_pins_the_files_that_change_rarely(tmp_path, monkeypatch):
             commands.append((args[4:], extra_env))  # after -C <dir> -D <defaults>
 
     rcp = tmp_path / "rcp" / "ot_rcp"
-    br = firmware.build_host(FakeIdf(), inputs, out, False, repo, data, rcp, patched)
+    br = firmware.build_host(FakeIdf(), inputs, out, False, sources, data, rcp, patched)
     assert (br / "version.txt").read_text() == "2026.12.6-v6.1.1\n"
     builder_cfg = (br / "sdkconfig.builder").read_text()
     assert builder_cfg.startswith('CONFIG_RCP_SRC_DIR="') and '"home"' in builder_cfg and "\\" not in builder_cfg
@@ -214,4 +214,4 @@ def test_run_streams_output_without_download_progress(capsys):
 def test_main_needs_its_folders(capsys):
     with pytest.raises(SystemExit):
         firmware.main(["inputs.json", "out"])
-    assert "--repo" in capsys.readouterr().err
+    assert "--data" in capsys.readouterr().err

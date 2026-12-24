@@ -1,6 +1,6 @@
 """Config generator: a list of questions (shared by the web modal and the CLI) that produces device YAML.
 
-    docker compose exec otbr-builder python -m builder.wizard
+    docker compose exec otbr-builder python -m otbr_builder.wizard
 """
 
 import getpass

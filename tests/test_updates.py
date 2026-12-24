@@ -1,6 +1,6 @@
 import pytest
 
-from builder import updates
+from otbr_builder import updates
 
 
 @pytest.fixture

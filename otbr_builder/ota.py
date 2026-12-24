@@ -1,4 +1,4 @@
-"""Talk to a router's OTA endpoint (components/otbr_ota): status, image upload, logs and the outcome of an update.
+"""Talk to a router's OTA endpoint (sources/components/otbr_ota): status, image upload, logs and the outcome of an update.
 
 Nothing here knows about the dashboard: every function takes plain arguments and, where it has progress to
 report, a ``log`` callable taking one line of text.

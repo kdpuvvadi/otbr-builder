@@ -1,6 +1,6 @@
 import pytest
 
-from builder import config, store, wizard
+from otbr_builder import config, store, wizard
 
 
 @pytest.fixture

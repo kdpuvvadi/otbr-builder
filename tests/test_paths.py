@@ -1,4 +1,4 @@
-from builder import app, idf_releases, migrate, paths, store, updates
+from otbr_builder import app, idf_releases, migrate, paths, store, updates
 
 
 def test_configure_moves_every_module_that_derives_from_the_folders(tmp_path, monkeypatch):

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://otbr-builder.local/otbr.schema.json",
   "title": "OTBR device",
-  "description": "One border router: board, ESP-IDF, Wi-Fi, OTA and Thread settings. Enums marked x-generated are filled in by the builder from builder/boards, builder/chips.py and firmware/idf.yaml.",
+  "description": "One border router: board, ESP-IDF, Wi-Fi, OTA and Thread settings. Enums marked x-generated are filled in by the builder from otbr_builder/boards, otbr_builder/chips.py and otbr_builder/sources/idf.yaml.",
   "type": "object",
   "additionalProperties": false,
   "required": ["otbr", "board"],

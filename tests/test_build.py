@@ -4,7 +4,7 @@ import textwrap
 
 import pytest
 
-from builder import build, config
+from otbr_builder import build, config
 
 SECRETS = {"wifi_ssid": "home", "wifi_password": "supersecret", "k": "k" * 40}
 YAML = """\
@@ -21,7 +21,7 @@ ota:
   key: !secret k
 """
 
-# Stands in for builder/firmware.py: prints a line, writes the OTA image, or fails.
+# Stands in for firmware.py: prints a line, writes the OTA image, or fails.
 FAKE_BUILD = textwrap.dedent("""\
     import pathlib, sys
     out = pathlib.Path(sys.argv[1])

@@ -16,9 +16,10 @@ ssh "$HOST" "mkdir -p $DEST/config $DEST/esp $DEST/data && chmod 700 $DEST/confi
 rsync -a "$ROOT/compose.yaml" "$HOST:$DEST/compose.yaml"
 
 if [ "$1" = "--source" ]; then
-  ssh "$HOST" "mkdir -p $DEST/src"
+  ssh "$HOST" "mkdir -p $DEST/src && rm -rf $DEST/src/builder $DEST/src/firmware $DEST/src/components"
   rsync -az --delete --exclude __pycache__ --exclude '*.pyc' \
-    "$ROOT/VERSION" "$ROOT/.dockerignore" "$ROOT/builder" "$ROOT/firmware" "$ROOT/components" "$HOST:$DEST/src/"
+    "$ROOT/VERSION" "$ROOT/.dockerignore" "$ROOT/Dockerfile" "$ROOT/pyproject.toml" "$ROOT/README.md" "$ROOT/LICENSE" \
+    "$ROOT/otbr_builder" "$HOST:$DEST/src/"
   rsync -a "$ROOT/deploy/compose.build.yaml" "$HOST:$DEST/compose.build.yaml"
   ssh "$HOST" "cd $DEST && docker compose -f compose.yaml -f compose.override.yaml -f compose.build.yaml up -d --build --remove-orphans && docker compose ps"
 else
