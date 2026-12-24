@@ -211,7 +211,9 @@ def test_run_streams_output_without_download_progress(capsys):
         firmware.run(["/no/such/program"], dict(os.environ))
 
 
-def test_main_needs_its_folders(capsys):
+def test_main_needs_its_folders(capsys, monkeypatch):
+    monkeypatch.delenv("OTBR_DATA", raising=False)
+    monkeypatch.delenv("OTBR_IDF_ROOT", raising=False)
     with pytest.raises(SystemExit):
         firmware.main(["inputs.json", "out"])
     assert "--data" in capsys.readouterr().err
