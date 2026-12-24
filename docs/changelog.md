@@ -14,6 +14,8 @@ Releases are listed newest first. Full notes for each are on
   `wifi: {improv: false}`.
 - **Release images:** every release attaches a ready-made image for each board preset, with no
   Wi-Fi details and no OTA key. Flash it, set up Wi-Fi, then adopt it with the builder.
+- **[Install from the browser](install.md):** pick a version and a board and flash the release
+  image over USB with ESP Web Tools, then connect it to Wi-Fi over Improv.
 
 ## 2026.12.7
 
